@@ -415,7 +415,7 @@ const daysTo=s=>Math.round((parse(s)-parse(todayS()))/864e5);
 const WD='日月火水木金土';
 const md=s=>{const d=parse(s);return (d.getMonth()+1)+'/'+d.getDate()+'（'+WD[d.getDay()]+'）'};
 const $=i=>document.getElementById(i);
-const doll=k=>`px/${k}.webp`;
+const doll=k=>`px/${k}.png`;
 const HP='M12 20.6c-.35 0-.7-.12-.98-.35C6.7 16.8 2.6 13.5 2.6 9.1 2.6 6.2 4.8 4 7.5 4c1.9 0 3.5 1 4.5 2.5C13 5 14.6 4 16.5 4c2.7 0 4.9 2.2 4.9 5.1 0 4.4-4.1 7.7-8.42 11.15-.28.23-.63.35-.98.35z';
 const MINI=[['ohno',12,5.2],['sakurai',18.6,10],['aiba',16.1,17.8],['nino',7.9,17.8],['mj',5.4,10]];
 const heart=k=>k==='all'?`<svg viewBox="0 0 24 24" aria-hidden="true">${MINI.map(([m,x,y])=>`<path d="${HP}" fill="${mBy[m].c}" transform="translate(${x-4.6} ${y-4.4}) scale(.38)"/>`).join('')}</svg>`:`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HP}" fill="${mBy[k].c}"/></svg>`;
