@@ -79,6 +79,13 @@ select.mini{width:auto;min-height:44px;font-weight:700;border-radius:12px;paddin
 .item .s .now{background:var(--dl);color:#fff;border-radius:6px;padding:0 6px;font-weight:700}
 .item .chev{font-size:22px;color:var(--sub)}
 .item.done{opacity:.55}.item.done .t{text-decoration:line-through}
+.items li{position:relative}
+.item .ckpad{width:40px}
+.ck{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:44px;height:44px;border:0;background:none;padding:0;display:grid;place-items:center;cursor:pointer}
+.ck span{width:28px;height:28px;border-radius:50%;border:2.5px solid var(--line2,#cdbdae);display:grid;place-items:center;color:transparent;font-size:17px;font-weight:900;line-height:1;transition:background .15s,border-color .15s}
+.ck[aria-pressed="true"] span{background:var(--btn);border-color:var(--btn);color:var(--btnink)}
+.ck:hover span{border-color:var(--btn)}
+.ckrow{display:flex;align-items:center;gap:10px;margin:4px 0 12px;font-weight:700}
 .empty{color:var(--sub);padding:18px;border:2px dashed var(--line);border-radius:16px;text-align:center}
 .sample{font-size:14px;color:var(--sub);margin:10px 2px}
 .wide{width:100%;margin-top:14px}
@@ -370,7 +377,7 @@ form{display:grid;gap:12px}
       </details>
       <button class="btn pri" type="submit" id="saveBtn">予定を保存</button>
       <div class="editbar" id="editBtns" hidden>
-        <button class="btn" type="button" id="doneBtn">完了にする</button>
+        <button class="btn" type="button" id="doneBtn">✓ 済みにする</button>
         <button class="btn" type="button" id="icsBtn">スマホのカレンダーに入れる</button>
         <a class="btn" id="openLink" target="_blank" rel="noopener" hidden>リンクを開く ↗</a>
         <button class="btn danger" type="button" id="delBtn">削除</button>
@@ -468,8 +475,8 @@ function itemHTML(it){
   else if(!it.done&&dd===0)w=' <span class="now">今日</span>';
   return `<li><button class="item${it.done?' done':''}" style="--c:${colorOf(it)}" data-id="${esc(it.id)}" aria-label="${d.getMonth()+1}月${d.getDate()}日 ${esc(it.title)} ${esc(who(it))} ${esc(catName(it.cat))}${it.done?' 完了':''}">
     <span class="d"><b>${d.getDate()}</b><small>${WD[d.getDay()]}</small></span>
-    <span><span class="t">${esc(it.title)}</span><br><span class="s">${esc(who(it))} / ${esc(catName(it.cat))}${it.ch?' '+esc(it.ch):''}${it.time?' '+esc(it.time):''}${w}${it.done?'・完了':''}</span></span>
-    <span class="chev" aria-hidden="true">›</span></button></li>`;
+    <span><span class="t">${esc(it.title)}</span><br><span class="s">${esc(who(it))} / ${esc(catName(it.cat))}${it.ch?' '+esc(it.ch):''}${it.time?' '+esc(it.time):''}${w}${it.done?'・済み':''}</span></span>
+    <span class="ckpad" aria-hidden="true"></span></button>${it.sample?'':`<button class="ck" type="button" data-ck="${esc(it.id)}" aria-pressed="${!!it.done}" aria-label="${esc(it.title)}を${it.done?'未完了に戻す':'済みにする'}"><span>✓</span></button>`}</li>`;
 }
 
 // ---- render ----
@@ -571,7 +578,7 @@ function openSheet(it,date){
   lastFocus=document.activeElement;editId=it?it.id:null;$('form').reset();clearErr();
   if(it){$('fTitle').value=it.title;$('fDate').value=it.date;$('fTime').value=it.time||'';$('fCat').value=cat(it.cat)[0];setCh(it.ch||'');
     M.forEach(m=>$('fm-'+m.k).checked=(it.members||[]).includes(m.k));$('fUrl').value=it.url||'';$('fNote').value=it.note||'';
-    $('optBox').open=!!(it.url||it.note);$('doneBtn').textContent=it.done?'未完了に戻す':'完了にする'}
+    $('optBox').open=!!(it.url||it.note);$('doneBtn').textContent=it.done?'未完了に戻す':'✓ 済みにする'}
   else{$('fDate').value=date||todayS();if(filterM!=='all')$('fm-'+filterM).checked=true;if(filterCat!=='all')$('fCat').value=grp(filterCat)[2][0];setCh('');$('optBox').open=false}
   const u=it&&safeUrl(it.url);const ol=$('openLink');ol.hidden=!u;if(u)ol.href=u;
   $('editBtns').hidden=!it;$('delBtn').textContent='削除';pendingDel=false;
@@ -601,7 +608,7 @@ $('form').addEventListener('submit',e=>{
     done:old?!!old.done:false,created:old?old.created:Date.now()};
   putItem(it);closeSheet();toast(old?'保存しました':'予定を追加しました');
 });
-$('doneBtn').addEventListener('click',()=>{const it=items[editId];if(!it)return;putItem({...it,done:!it.done});closeSheet();toast(it.done?'未完了に戻しました':'完了にしました')});
+$('doneBtn').addEventListener('click',()=>{const it=items[editId];if(!it)return;putItem({...it,done:!it.done});closeSheet();toast(it.done?'未完了に戻しました':'✓ 済みにしました')});
 $('delBtn').addEventListener('click',e=>{
   if(!pendingDel){pendingDel=true;e.target.textContent='もう一度押すと削除';return}
   const id=editId;closeSheet();delItem(id);toast('削除しました');
@@ -793,7 +800,8 @@ $('toMem').addEventListener('click',()=>show('mem'));
 $('mrow').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;filterM=b.dataset.m;render()});
 for(const id of ['catSel','catSel2'])$(id).addEventListener('change',e=>{filterCat=e.target.value;render()});
 $('memSel').addEventListener('change',e=>{filterM=e.target.value;render()});
-const onItem=e=>{const b=e.target.closest('[data-id]');if(!b)return;const it=items[b.dataset.id];if(it)openSheet(it);else toast('例の予定は編集できません。＋から追加してください')};
+const onItem=e=>{const ck=e.target.closest('[data-ck]');if(ck){const it=items[ck.dataset.ck];if(it){putItem({...it,done:!it.done});toast(it.done?'未完了に戻しました':'✓ 済みにしました')}return}
+  const b=e.target.closest('[data-id]');if(!b)return;const it=items[b.dataset.id];if(it)openSheet(it);else toast('例の予定は編集できません。＋から追加してください')};
 for(const id of ['listBody','dayItems','nextMain','nextAside'])$(id).addEventListener('click',onItem);
 $('days').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;selDay=b.dataset.d;
   const d=parse(selDay);if(d.getMonth()!==calM.getMonth())calM=new Date(d.getFullYear(),d.getMonth(),1);renderCal();$('dayTitle').scrollIntoView({block:'nearest'})});
