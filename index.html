@@ -320,12 +320,12 @@ form{display:grid;gap:12px}
           <p class="status" id="storeNote">機種変更や別の端末に移すときは、下の「バックアップ」で書き出して読み込んでください。</p>
         </div>
         <div class="card set">
-          <h2>推しキャラ</h2>
+          <h2>推し</h2>
           <label style="margin-top:4px">推し<select id="oshiSel"></select></label>
-          <p class="status">選んだメンバーで絞り込んだ状態でアプリが開き、部屋の入口にもその人が出ます。</p>
-          <label class="chk" style="margin-top:6px"><input type="checkbox" id="roomShow">予定画面に「推しの部屋」の入口を出す</label>
+          <p class="status">選んだメンバーで絞り込んだ状態でアプリが開きます。</p>
+          <div hidden><!-- 推しの部屋：2026-12-18 一旦非表示（ROOM_ON） --><label class="chk" style="margin-top:6px"><input type="checkbox" id="roomShow">予定画面に「推しの部屋」の入口を出す</label>
           <label class="chk"><input type="checkbox" id="roomAnim">部屋のキャラを動かす</label>
-          <label style="margin-top:6px">部屋の名前<input id="roomName" maxlength="14" placeholder="推しの部屋"></label>
+          <label style="margin-top:6px">部屋の名前<input id="roomName" maxlength="14" placeholder="推しの部屋"></label></div>
         </div>
         <div class="card set">
           <h2>スマホのカレンダーに入れる</h2>
@@ -452,7 +452,8 @@ let items={}, renew={}, db=null, uid=null;
 let filterM='all', filterCat='all', showPast=false, selDay=todayS(), editId=null, view='list';
 let calM=new Date(); calM.setDate(1);
 let oshi='';
-try{const v=localStorage.getItem('arashiHub.view');if(['list','cal','mem','set','room'].includes(v))view=v}catch(e){}
+const ROOM_ON=false; // 推しの部屋を戻すときは true
+try{const v=localStorage.getItem('arashiHub.view');if(['list','cal','mem','set'].concat(ROOM_ON?['room']:[]).includes(v))view=v}catch(e){}
 try{oshi=localStorage.getItem('arashiHub.oshi')||'';if(mBy[oshi])filterM=oshi}catch(e){}
 const load=()=>{try{const j=JSON.parse(localStorage.getItem(LS)||'{}');items=j.items||{};renew=j.renew||{}}catch(e){}};
 const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify({items,renew}))}catch(e){}};
@@ -758,7 +759,7 @@ const reduceM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let rsel='all',chars=[],rraf=0,rlast=0,rbT=0,rbFor=null;
 const roomTitle=()=>room.name||'推しの部屋';
 function renderRoomIn(){
-  $('roomIn').hidden=!room.show;$('roomInImg').src=doll(mBy[oshi]?oshi:'ohno');$('roomInLabel').textContent=roomTitle();
+  $('roomIn').hidden=!(ROOM_ON&&room.show);$('roomInImg').src=doll(mBy[oshi]?oshi:'ohno');$('roomInLabel').textContent=roomTitle();
   $('roomShow').checked=room.show;$('roomAnim').checked=room.anim;$('roomName').value=room.name||'';
   $('animBtn').textContent=room.anim?'動きを止める':'動かす';$('animBtn').setAttribute('aria-pressed',String(!room.anim));
   $('rchips').innerHTML=[['all','全員']].concat(M.map(m=>[m.k,m.s])).map(([k,n])=>`<button class="rchip" data-r="${k}" aria-pressed="${rsel===k}">${esc(n)}</button>`).join('');
