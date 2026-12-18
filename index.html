@@ -483,7 +483,7 @@ function renderNext(){
 function renderFilters(){
   const opts=[['all','全員','var(--all)']].concat(M.map(m=>[m.k,m.s,m.c]));
   $('mrow').innerHTML=opts.map(([k,n,c])=>`<button class="mb" style="--c:${c}" data-m="${k}" aria-pressed="${filterM===k}">${heart(k)}<span>${esc(n)}</span></button>`).join('');
-  const catOpts='<option value="all">種類：すべて</option>'+GROUPS.map(([k,n])=>`<option value="${k}">種類：${esc(n)}</option>`).join('');
+  const catOpts='<option value="all">すべての種類</option>'+GROUPS.map(([k,n])=>`<option value="${k}">${esc(n)}</option>`).join('');
   for(const id of ['catSel','catSel2']){$(id).innerHTML=catOpts;$(id).value=filterCat}
   $('memSel').innerHTML=opts.map(([k,n])=>`<option value="${k}">${k==='all'?'全員':esc(n)}</option>`).join('');$('memSel').value=filterM;
 }
