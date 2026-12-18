@@ -19,7 +19,7 @@
 --bg:light-dark(#f8f3ed,#1c1613);--card:light-dark(#ffffff,#2a211c);--ink:light-dark(#39291f,#f4e9e0);--sub:light-dark(#6e5a4c,#c4b0a2);
 --line:light-dark(#eadfd4,#3e322b);--dl:light-dark(#b84247,#ff8085);--dlbg:light-dark(#fbeceb,#3d2224);--btn:light-dark(#79563f,#d8b79c);--btnink:light-dark(#ffffff,#24190f);
 --today:light-dark(#2e6fd8,#7aa8ff);--soft:light-dark(#f4ebe2,#352a23);
---ohno:#3f78d6;--sakurai:#d0454b;--aiba:#4f9a3a;--nino:#c9930a;--mj:#9a54c9;--all:light-dark(#39291f,#f4e9e0);
+--me:light-dark(#a3917f,#b9a794);--ohno:#3f78d6;--sakurai:#d0454b;--aiba:#4f9a3a;--nino:#c9930a;--mj:#9a54c9;--all:light-dark(#39291f,#f4e9e0);
 --sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -79,6 +79,18 @@ select.mini{width:auto;min-height:44px;font-weight:700;border-radius:12px;paddin
 .item .s .now{background:var(--dl);color:#fff;border-radius:6px;padding:0 6px;font-weight:700}
 .item .chev{font-size:22px;color:var(--sub)}
 .item.done{opacity:.55}.item.done .t{text-decoration:line-through}
+.today{padding:14px 16px;margin-bottom:12px}
+.today .hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.today h2{margin:0;font-size:16px}
+.today .add{border:0;background:none;color:var(--btn);font:inherit;font-weight:700;font-size:14px;padding:8px 4px;cursor:pointer}
+.today ul{list-style:none;margin:0;padding:0}
+.today li button{width:100%;display:grid;grid-template-columns:52px 10px minmax(0,1fr);gap:8px;align-items:center;text-align:start;border:0;background:none;padding:8px 0;border-top:1px solid var(--line);font:inherit;color:inherit;cursor:pointer}
+.today li:first-child button{border-top:0}
+.today .tm{font-weight:700;font-variant-numeric:tabular-nums}
+.today .dot{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.today .tt{overflow-wrap:anywhere}.today .tt small{display:block;color:var(--sub);font-size:13px}
+.today .done .tt{text-decoration:line-through;opacity:.55}
+.today .empty{color:var(--sub);font-size:14px;margin:4px 0}
 .items li{position:relative}
 .item .ckpad{width:40px}
 .ck{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:44px;height:44px;border:0;background:none;padding:0;display:grid;place-items:center;cursor:pointer}
@@ -253,6 +265,7 @@ form{display:grid;gap:12px}
   <main>
     <section class="view" id="v-list" aria-labelledby="listT">
       <div id="nextMain"></div>
+      <section class="card today" id="todayBox" aria-labelledby="todayT"></section>
       <div class="card mf"><h2 id="mfT">メンバーで絞り込み</h2><div class="mrow" id="mrow" role="group" aria-labelledby="mfT"></div></div>
       <button class="card roomin" id="roomIn"><img id="roomInImg" alt=""><span id="roomInLabel">推しの部屋</span><span class="chev" aria-hidden="true">›</span></button>
       <div class="lhead">
@@ -313,6 +326,12 @@ form{display:grid;gap:12px}
           <label class="chk" style="margin-top:6px"><input type="checkbox" id="roomShow">予定画面に「推しの部屋」の入口を出す</label>
           <label class="chk"><input type="checkbox" id="roomAnim">部屋のキャラを動かす</label>
           <label style="margin-top:6px">部屋の名前<input id="roomName" maxlength="14" placeholder="推しの部屋"></label>
+        </div>
+        <div class="card set">
+          <h2>スマホのカレンダーに入れる</h2>
+          <p class="status">これからの予定（済みを除く）を、まとめてスマホのカレンダーに入れます。前日に通知が来て、カレンダーのウィジェットにも出ます。同じ予定を2回入れると、カレンダー側で重複することがあります。</p>
+          <div class="editbar" style="margin-top:10px"><button class="btn" id="icsAll" type="button">まとめてカレンダーに入れる</button></div>
+          <p class="status" id="icsMsg" role="status"></p>
         </div>
         <div class="card set">
           <h2>バックアップ</h2>
@@ -405,9 +424,9 @@ const M=[
  {k:'nino',n:'二宮 和也',s:'二宮',c:'var(--nino)',fc:'オフィスにの（FC「オフィスにのホールディングス」）',links:[['オフィスにの','https://office-nino.co.jp/'],['X','https://x.com/nino_honmono']]},
  {k:'mj',n:'松本 潤',s:'松本',c:'var(--mj)',fc:'公式メンバーシップ「MJ\'s Membership」',links:[['公式サイト','https://junmatsumoto.com/'],['Instagram','https://www.instagram.com/jun_matsumoto__mj/']]}
 ];
-const CATS=[['deadline','申込締切','締切'],['result','当落発表','当落'],['payment','入金締切','入金'],['ticket','公演・発券','公演'],['tv','出演・配信','出演'],['magazine','雑誌発売','雑誌'],['goods','グッズ発売','グッズ'],['goodsdl','グッズ予約締切','予約'],['release','CD・映像','発売'],['renew','FC更新','更新'],['news','お知らせ','告知'],['other','その他','他']];
+const CATS=[['deadline','申込締切','締切'],['result','当落発表','当落'],['payment','入金締切','入金'],['ticket','公演・発券','公演'],['tv','出演・配信','出演'],['magazine','雑誌発売','雑誌'],['goods','グッズ発売','グッズ'],['goodsdl','グッズ予約締切','予約'],['release','CD・映像','発売'],['renew','FC更新','更新'],['news','お知らせ','告知'],['other','その他','他'],['mine','わたしの予定','自分']];
 const DL=new Set(['deadline','payment','renew','goodsdl']);
-const GROUPS=[['dl','締切',['deadline','payment','goodsdl','renew']],['tix','チケット・公演',['result','ticket']],['tv','出演・配信',['tv']],['buy','発売（雑誌・グッズ・CD）',['magazine','goods','release']],['etc','お知らせ・その他',['news','other']]];
+const GROUPS=[['dl','締切',['deadline','payment','goodsdl','renew']],['tix','チケット・公演',['result','ticket']],['tv','出演・配信',['tv']],['buy','発売（雑誌・グッズ・CD）',['magazine','goods','release']],['etc','お知らせ・その他',['news','other']],['me','わたしの予定',['mine']]];
 const grp=g=>GROUPS.find(x=>x[0]===g);
 const mBy=Object.fromEntries(M.map(m=>[m.k,m]));
 const cat=k=>CATS.find(c=>c[0]===k)||CATS[CATS.length-1];
@@ -465,9 +484,10 @@ function samples(){
 }
 function base(){const own=Object.values(items);return {all:own.length?own:samples(),isSample:!own.length}}
 const pass=it=>(filterM==='all'||(it.members||[]).includes(filterM))&&(filterCat==='all'||grp(filterCat)[2].includes(it.cat));
-const colorOf=it=>{const ms=it.members||[];return ms.length===1&&mBy[ms[0]]?mBy[ms[0]].c:'var(--all)'};
+const colorOf=it=>{if(it.cat==='mine')return 'var(--me)';const ms=it.members||[];return ms.length===1&&mBy[ms[0]]?mBy[ms[0]].c:'var(--all)'};
+const whoCat=it=>it.cat==='mine'&&!(it.members||[]).length?'わたしの予定':who(it)+' / '+catName(it.cat);
 const sortFn=(a,b)=>(a.date+(a.time||'99')).localeCompare(b.date+(b.time||'99'));
-const who=it=>(it.members||[]).map(k=>mBy[k]?.s).filter(Boolean).join('・')||'嵐';
+const who=it=>(it.members||[]).map(k=>mBy[k]?.s).filter(Boolean).join('・')||(it.cat==='mine'?'わたし':'嵐');
 function itemHTML(it){
   const d=parse(it.date),dd=daysTo(it.date);
   let w='';
@@ -475,7 +495,7 @@ function itemHTML(it){
   else if(!it.done&&dd===0)w=' <span class="now">今日</span>';
   return `<li><button class="item${it.done?' done':''}" style="--c:${colorOf(it)}" data-id="${esc(it.id)}" aria-label="${d.getMonth()+1}月${d.getDate()}日 ${esc(it.title)} ${esc(who(it))} ${esc(catName(it.cat))}${it.done?' 完了':''}">
     <span class="d"><b>${d.getDate()}</b><small>${WD[d.getDay()]}</small></span>
-    <span><span class="t">${esc(it.title)}</span><br><span class="s">${esc(who(it))} / ${esc(catName(it.cat))}${it.ch?' '+esc(it.ch):''}${it.time?' '+esc(it.time):''}${w}${it.done?'・済み':''}</span></span>
+    <span><span class="t">${esc(it.title)}</span><br><span class="s">${esc(whoCat(it))}${it.ch?' '+esc(it.ch):''}${it.time?' '+esc(it.time):''}${w}${it.done?'・済み':''}</span></span>
     <span class="ckpad" aria-hidden="true"></span></button>${it.sample?'':`<button class="ck" type="button" data-ck="${esc(it.id)}" aria-pressed="${!!it.done}" aria-label="${esc(it.title)}を${it.done?'未完了に戻す':'済みにする'}"><span>✓</span></button>`}</li>`;
 }
 
@@ -546,7 +566,14 @@ function show(v){
   document.querySelectorAll('.tab').forEach(b=>b.dataset.v===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   $('viewTitle').textContent=TITLES[v];window.scrollTo(0,0);
 }
-function render(){renderNext();renderFilters();renderList();renderCal()}
+function renderToday(){
+  const t=todayS(),d=new Date();
+  const list=Object.values(items).filter(it=>it.date===t).sort(sortFn);
+  $('todayBox').innerHTML=`<div class="hd"><h2 id="todayT">今日 ${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）</h2><button class="add" type="button" id="addMine">＋ 自分の予定</button></div>`+
+   (list.length?`<ul>${list.map(it=>`<li><button type="button" class="${it.done?'done':''}" data-id="${esc(it.id)}" style="--c:${colorOf(it)}"><span class="tm">${esc(it.time||'終日')}</span><span class="dot" aria-hidden="true"></span><span class="tt">${esc(it.title)}<small>${esc(whoCat(it))}${it.ch?' '+esc(it.ch):''}</small></span></button></li>`).join('')}</ul>`
+   :'<p class="empty">今日の予定はありません。嵐の予定も自分の予定も、今日の分はここにまとめて出ます。</p>');
+}
+function render(){renderToday();renderNext();renderFilters();renderList();renderCal()}
 
 // ---- sheet / form ----
 $('fCat').innerHTML=GROUPS.map(([g,gn,ks])=>`<optgroup label="${esc(gn)}">${ks.map(k=>`<option value="${k}">${esc(catName(k))}</option>`).join('')}</optgroup>`).join('');
@@ -574,12 +601,12 @@ $('fTime').addEventListener('blur',()=>{const r=normTime($('fTime').value);$('eT
   $('tHint').hidden=!r.next;if(r.next)$('tHint').textContent=`深夜の時刻なので、翌日（${$('fDate').value?md(addDay($('fDate').value,1)):'翌日'}）の ${r.v} として保存します。`});
 let lastFocus=null,pendingDel=false;
 const clearErr=()=>{$('eTime').textContent='';$('tHint').hidden=true;$('eTitle').textContent='';$('eDate').textContent='';$('eUrl').textContent=''};
-function openSheet(it,date){
+function openSheet(it,date,catK){
   lastFocus=document.activeElement;editId=it?it.id:null;$('form').reset();clearErr();
   if(it){$('fTitle').value=it.title;$('fDate').value=it.date;$('fTime').value=it.time||'';$('fCat').value=cat(it.cat)[0];setCh(it.ch||'');
     M.forEach(m=>$('fm-'+m.k).checked=(it.members||[]).includes(m.k));$('fUrl').value=it.url||'';$('fNote').value=it.note||'';
     $('optBox').open=!!(it.url||it.note);$('doneBtn').textContent=it.done?'未完了に戻す':'✓ 済みにする'}
-  else{$('fDate').value=date||todayS();if(filterM!=='all')$('fm-'+filterM).checked=true;if(filterCat!=='all')$('fCat').value=grp(filterCat)[2][0];setCh('');$('optBox').open=false}
+  else{$('fDate').value=date||todayS();if(filterM!=='all')$('fm-'+filterM).checked=true;if(filterCat!=='all')$('fCat').value=grp(filterCat)[2][0];if(catK){$('fCat').value=catK;M.forEach(m=>$('fm-'+m.k).checked=false)}setCh('');$('optBox').open=false}
   const u=it&&safeUrl(it.url);const ol=$('openLink');ol.hidden=!u;if(u)ol.href=u;
   $('editBtns').hidden=!it;$('delBtn').textContent='削除';pendingDel=false;
   $('modes').hidden=!!it;setMode('form');
@@ -802,7 +829,8 @@ for(const id of ['catSel','catSel2'])$(id).addEventListener('change',e=>{filterC
 $('memSel').addEventListener('change',e=>{filterM=e.target.value;render()});
 const onItem=e=>{const ck=e.target.closest('[data-ck]');if(ck){const it=items[ck.dataset.ck];if(it){putItem({...it,done:!it.done});toast(it.done?'未完了に戻しました':'✓ 済みにしました')}return}
   const b=e.target.closest('[data-id]');if(!b)return;const it=items[b.dataset.id];if(it)openSheet(it);else toast('例の予定は編集できません。＋から追加してください')};
-for(const id of ['listBody','dayItems','nextMain','nextAside'])$(id).addEventListener('click',onItem);
+for(const id of ['listBody','dayItems','nextMain','nextAside','todayBox'])$(id).addEventListener('click',onItem);
+$('todayBox').addEventListener('click',e=>{if(e.target.closest('#addMine'))openSheet(null,todayS(),'mine')});
 $('days').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;selDay=b.dataset.d;
   const d=parse(selDay);if(d.getMonth()!==calM.getMonth())calM=new Date(d.getFullYear(),d.getMonth(),1);renderCal();$('dayTitle').scrollIntoView({block:'nearest'})});
 $('prev').addEventListener('click',()=>{calM.setMonth(calM.getMonth()-1);renderCal()});
@@ -871,6 +899,18 @@ function icsText(it){
   return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//arashi-hub//JA','CALSCALE:GREGORIAN','BEGIN:VEVENT',`UID:${it.id}@arashi-hub`,`DTSTAMP:${st}`,when,
     `SUMMARY:${e((DL.has(it.cat)?'【締切】':'')+it.title)}`,`DESCRIPTION:${e(desc)}`,it.url?`URL:${it.url}`:'',...alarms,'END:VEVENT','END:VCALENDAR'].filter(Boolean).join('\r\n');
 }
+async function shareIcs(text,name,title){
+  const f=new File([text],name+'.ics',{type:'text/calendar'});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title});return true}catch(e){if(e.name==='AbortError')return false}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);return true;
+}
+$('icsAll').addEventListener('click',async()=>{
+  const t=todayS();const list=Object.values(items).filter(it=>!it.done&&it.date>=t).sort(sortFn);
+  if(!list.length){$('icsMsg').textContent='これからの予定がまだありません。';return}
+  const ev=list.map(it=>{const x=icsText(it);return x.slice(x.indexOf('BEGIN:VEVENT'),x.indexOf('END:VEVENT')+10)});
+  const txt=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//arashi-hub//JA','CALSCALE:GREGORIAN','X-WR-CALNAME:嵐ハブ',...ev,'END:VCALENDAR'].join('\r\n');
+  if(await shareIcs(txt,'arashi-hub-'+t,'嵐ハブの予定'))$('icsMsg').textContent=`${list.length}件のカレンダー用ファイルを作りました。開いて「すべて追加」を選んでください。`;
+});
 $('icsBtn').addEventListener('click',async()=>{
   const it=items[editId];if(!it)return;
   const f=new File([icsText(it)],(it.title.replace(/[\\/:*?"<>|]/g,'').slice(0,20)||'event')+'.ics',{type:'text/calendar'});
