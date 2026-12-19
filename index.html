@@ -162,6 +162,9 @@ textarea{min-height:72px}
 .tin #fTime{flex:1;min-width:0}
 .tpick{flex:none;width:44px;height:44px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--btn);display:grid;place-items:center;cursor:pointer}
 .tpickin{position:absolute;right:0;bottom:0;width:44px;height:44px;opacity:0;pointer-events:none;border:0;padding:0;min-height:0}
+.acct{display:grid;gap:10px;margin-top:10px}.acct .editbar{margin:0}
+.linkbtn{border:0;background:none;color:var(--btn);text-decoration:underline;font:inherit;font-size:14px;padding:6px 0;justify-self:start;cursor:pointer}
+#acctIn{margin-top:10px}#acctWho{font-weight:700}
 .place{color:var(--btn);text-decoration:underline;text-underline-offset:2px}
 fieldset{border:0;padding:0;margin:0}
 legend{font-size:15px;font-weight:700;padding:0;margin-bottom:6px}
@@ -339,6 +342,18 @@ form{display:grid;gap:12px}
           <h2>保存先</h2>
           <p id="storeStatus">この端末に保存中</p>
           <p class="status" id="storeNote">機種変更や別の端末に移すときは、下の「バックアップ」で書き出して読み込んでください。</p>
+          <div id="acct" hidden>
+            <form id="acctOut" class="acct" autocomplete="on" novalidate>
+              <label>メールアドレス<input id="aMail" type="email" autocomplete="email" inputmode="email"></label>
+              <label>パスワード（6文字以上）<input id="aPass" type="password" autocomplete="current-password" minlength="6"></label>
+              <div class="editbar"><button class="btn pri" type="submit" id="aLogin">ログイン</button><button class="btn" type="button" id="aSignup">はじめて登録する</button></div>
+              <button class="btn" type="button" id="aGoogle">Googleでログイン</button>
+              <button class="linkbtn" type="button" id="aReset">パスワードを忘れたとき</button>
+            </form>
+            <div id="acctIn" hidden><p id="acctWho"></p><button class="btn" type="button" id="aLogout">ログアウト</button>
+              <p class="status">ログアウトすると、この端末からは予定が消えます（アカウントには残っていて、もう一度ログインすると戻ります）。</p></div>
+            <p class="status" id="aMsg" role="status"></p>
+          </div>
         </div>
         <div class="card set">
           <h2>推し</h2>
@@ -485,8 +500,11 @@ try{const v=localStorage.getItem('arashiHub.scope');if(['all','arashi','mine'].i
 try{oshi=localStorage.getItem('arashiHub.oshi')||'';if(mBy[oshi])filterM=oshi}catch(e){}
 const load=()=>{try{const j=JSON.parse(localStorage.getItem(LS)||'{}');items=j.items||{};renew=j.renew||{};todos=j.todos||{}}catch(e){}};
 const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify({items,renew,todos}))}catch(e){}};
-const col=()=>db.collection('data/users/'+uid);
-const setDoc=()=>db.doc('data/users/'+uid+'/lists/settings/renew');
+const col=()=>db.collection('users/'+uid+'/items');
+const setDoc=()=>db.doc('users/'+uid+'/meta/renew');
+const tcol=()=>db.collection('users/'+uid+'/todos');
+function putTodo(x){saveLocal();renderTodos();if(db&&uid)tcol().doc(x.id).set({...x}).catch(()=>{})}
+function delTodo(id){delete todos[id];saveLocal();renderTodos();if(db&&uid)tcol().doc(id).delete().catch(()=>{})}
 const strip=it=>{const o={...it};delete o._local;return o};
 async function putItem(it){
   if(!(db&&uid))it._local=true;
@@ -875,11 +893,11 @@ const onItem=e=>{const ck=e.target.closest('[data-ck]');if(ck){const it=items[ck
   const b=e.target.closest('[data-id]');if(!b)return;const it=items[b.dataset.id];if(it)openSheet(it);else toast('例の予定は編集できません。＋から追加してください')};
 for(const id of ['listBody','dayItems','nextMain','nextAside','todayBox'])$(id).addEventListener('click',onItem);
 $('todayBox').addEventListener('click',e=>{if(e.target.closest('#addMine'))return openSheet(null,todayS(),'mine');
-  const c=e.target.closest('[data-todo]');if(c){const x=todos[c.dataset.todo];if(x){x.done=!x.done;x.doneAt=x.done?todayS():'';saveLocal();renderTodos()}return}
-  const r=e.target.closest('[data-rmtodo]');if(r){delete todos[r.dataset.rmtodo];saveLocal();renderTodos()}});
+  const c=e.target.closest('[data-todo]');if(c){const x=todos[c.dataset.todo];if(x){x.done=!x.done;x.doneAt=x.done?todayS():'';putTodo(x)}return}
+  const r=e.target.closest('[data-rmtodo]');if(r)delTodo(r.dataset.rmtodo)});
 $('todoForm').addEventListener('submit',e=>{e.preventDefault();const v=$('todoIn').value.trim();if(!v)return;
   const id='t'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);todos[id]={id,date:todayS(),text:v.slice(0,60),done:false,created:Date.now()};
-  $('todoIn').value='';saveLocal();renderTodos();$('todoIn').focus()});
+  $('todoIn').value='';putTodo(todos[id]);$('todoIn').focus()});
 $('days').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;selDay=b.dataset.d;
   const d=parse(selDay);if(d.getMonth()!==calM.getMonth())calM=new Date(d.getFullYear(),d.getMonth(),1);renderCal();$('dayTitle').scrollIntoView({block:'nearest'})});
 $('prev').addEventListener('click',()=>{calM.setMonth(calM.getMonth()-1);renderCal()});
@@ -903,7 +921,7 @@ $('importBtn').addEventListener('click',async()=>{
     if(items[r.id])up++;
     await putItem({id:r.id,date:r.date,time:String(r.time||''),cat:CATS.some(c=>c[0]===r.cat)?r.cat:'other',title:String(r.title),
       members:(r.members||[]).filter(k=>mBy[k]),url:String(r.url||''),ch:String(r.ch||'').slice(0,20),place:String(r.place||'').slice(0,60),seat:String(r.seat||'').slice(0,40),num:String(r.num||'').slice(0,20),note:String(r.note||''),done:!!r.done,created:r.created||Date.now()});n++}
-  if(Array.isArray(j.todos))for(const x of j.todos){if(x&&typeof x.id==='string'&&/^\d{4}-\d\d-\d\d$/.test(x.date||'')&&x.text)todos[x.id]={id:x.id,date:x.date,text:String(x.text).slice(0,60),done:!!x.done,doneAt:String(x.doneAt||''),created:+x.created||Date.now()}}
+  if(Array.isArray(j.todos))for(const x of j.todos){if(x&&typeof x.id==='string'&&/^\d{4}-\d\d-\d\d$/.test(x.date||'')&&x.text)todos[x.id]={id:x.id,date:x.date,text:String(x.text).slice(0,60),done:!!x.done,doneAt:String(x.doneAt||''),created:+x.created||Date.now()};if(db&&uid)tcol().doc(x.id).set({...todos[x.id]}).catch(()=>{})}
   saveLocal();renderTodos();
   if(j.renew&&typeof j.renew==='object'){for(const k of Object.keys(j.renew))if(mBy[k]&&/^\d{4}-\d\d-\d\d$/.test(j.renew[k]))renew[k]=j.renew[k];renderMembers();putRenew()}
   $('ioMsg').textContent=`${n}件を読み込みました（新規${n-up}件・上書き${up}件）。`;
@@ -913,20 +931,37 @@ $('importBtn').addEventListener('click',async()=>{
 load();renderMembers();render();renderRoomIn();show(view);
 $('featNote').textContent='予定はこの端末に保存されます。通信がなくても開けます。お知らせの読み取りは文章からの簡易読み取りです。';
 (async()=>{try{const c=window.claude;if(c&&c.use){const f=await c.use('sample');if(f){sampleFn=f;try{imgOK=!!(await f.limits())?.images}catch(e){}}}}catch(e){}if(!imgOK)$('shotBtn').hidden=true})();
+let unsubs=[];
+function attachSync(d,id,label,note){
+  detachSync();db=d;uid=id;$('storeStatus').textContent=label;$('storeNote').textContent=note;
+  let first=true,firstT=true;let merged=false;try{merged=localStorage.getItem('arashiHub.syncedUid')===id}catch(e){}
+  const markMerged=()=>{try{localStorage.setItem('arashiHub.syncedUid',id)}catch(e){}};
+  unsubs.push(col().onSnapshot(snap=>{
+      if(snap.metadata&&snap.metadata.fromCache&&first)return;
+      const remote={};snap.docs.forEach(s=>{const v=s.data();if(v&&v.id)remote[v.id]={...v}});
+      if(first){first=false;if(!merged)Object.values(items).filter(it=>!it.sample&&!remote[it.id]).forEach(it=>{remote[it.id]=strip(it);col().doc(it.id).set(strip(it)).catch(()=>{})})}
+      items=remote;saveLocal();render();if(!merged&&!firstT)markMerged();
+    },()=>{$('storeStatus').textContent='クラウドに接続できませんでした。この端末に保存しています。'}));
+  unsubs.push(setDoc().onSnapshot(s=>{if(s.metadata&&s.metadata.fromCache)return;if(s.exists){renew={...s.data()};saveLocal();renderMembers()}else if(Object.keys(renew).length)setDoc().set({...renew}).catch(()=>{})},()=>{}));
+  unsubs.push(tcol().onSnapshot(snap=>{
+      if(snap.metadata&&snap.metadata.fromCache&&firstT)return;
+      const remote={};snap.docs.forEach(s=>{const v=s.data();if(v&&v.id)remote[v.id]={...v}});
+      if(firstT){firstT=false;if(!merged)Object.values(todos).filter(x=>!remote[x.id]).forEach(x=>{const y={...x};delete y._local;remote[x.id]=y;tcol().doc(x.id).set(y).catch(()=>{})})}
+      todos=remote;saveLocal();renderTodos();if(!merged&&!first)markMerged();
+    },()=>{}));
+}
+function detachSync(clear){
+  unsubs.forEach(f=>{try{f()}catch(e){}});unsubs=[];db=null;uid=null;if(clear){try{localStorage.removeItem('arashiHub.syncedUid')}catch(e){}}
+  if(clear){items={};todos={};renew={};saveLocal();render();renderMembers()}
+  $('storeStatus').textContent='この端末に保存中';$('storeNote').textContent='ログインすると、スマホでもPCでも同じ予定が見られます。';
+}
+window.hubSync={attach:attachSync,detach:detachSync,toast,hasLocal:()=>Object.keys(items).length+Object.keys(todos).length};
 (async()=>{
   try{
     const c=window.claude;if(!c||!c.use)return;
     const [d,u]=await Promise.all([c.use('db'),c.use('user')]);
     if(!d||!u)return;const id=await u.id();if(!id)return;
-    db=d;uid=id;$('storeStatus').textContent='あなたのClaudeアカウントに保存中';$('storeNote').textContent='スマホでもPCでも、同じアカウントなら同じ予定が見られます。';
-    let first=true;
-    col().onSnapshot(snap=>{
-      if(snap.metadata&&snap.metadata.fromCache)return;
-      const remote={};snap.docs.forEach(s=>{const v=s.data();if(v&&v.id)remote[v.id]={...v}});
-      if(first){first=false;Object.values(items).filter(it=>it._local&&!remote[it.id]).forEach(it=>{remote[it.id]=strip(it);col().doc(it.id).set(strip(it)).catch(()=>{})})}
-      items=remote;saveLocal();render();
-    },()=>{$('storeStatus').textContent='クラウドに接続できませんでした。この端末に保存しています。'});
-    setDoc().onSnapshot(s=>{if(s.metadata&&s.metadata.fromCache)return;if(s.exists){renew={...s.data()};saveLocal();renderMembers()}},()=>{});
+    attachSync(d,id,'あなたのClaudeアカウントに保存中','スマホでもPCでも、同じアカウントなら同じ予定が見られます。');
   }catch(e){}
 })();
 
@@ -970,6 +1005,44 @@ $('icsBtn').addEventListener('click',async()=>{
   toast('カレンダー用ファイルを作りました。開くと前日に通知が来ます');
 });
 setInterval(()=>{if(document.visibilityState==='visible')render()},36e5);
+}
+</script>
+<script type="module">
+// Firebase のウェブアプリ設定（Firebaseコンソール → プロジェクトの設定 → マイアプリ）。null のあいだはログイン機能を出さない。
+const FB_CONFIG=null;
+if(FB_CONFIG&&window.hubSync){
+  const $=i=>document.getElementById(i),H=window.hubSync;
+  $('acct').hidden=false;
+  const msg=t=>{$('aMsg').textContent=t};
+  const ERR={'auth/invalid-email':'メールアドレスの形が正しくありません。','auth/missing-password':'パスワードを入れてください。','auth/weak-password':'パスワードは6文字以上にしてください。','auth/email-already-in-use':'このメールアドレスは登録済みです。「ログイン」を押してください。','auth/invalid-credential':'メールアドレスかパスワードが違います。','auth/wrong-password':'メールアドレスかパスワードが違います。','auth/user-not-found':'このメールアドレスは登録されていません。','auth/too-many-requests':'何度も失敗したので、少し待ってからやり直してください。','auth/network-request-failed':'通信できませんでした。電波のある所でやり直してください。','auth/popup-blocked':'ポップアップがブロックされました。メールアドレスでログインしてください。','auth/popup-closed-by-user':'Googleログインが中断されました。','auth/unauthorized-domain':'このURLはまだログインの許可がされていません。'};
+  const em=e=>ERR[e?.code]||('うまくいきませんでした（'+(e?.code||e?.message||'不明')+'）');
+  let F;
+  try{F=await import('./fb.js')}catch(e){msg('ログイン機能を読み込めませんでした。通信のある所で開き直してください。');throw e}
+  const app=F.initializeApp(FB_CONFIG),auth=F.getAuth(app);
+  let fs;try{fs=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})})}catch(e){fs=F.initializeFirestore(app,{})}
+  const wrapSnap=s=>({metadata:s.metadata,docs:s.docs.map(d=>({data:()=>d.data()}))});
+  const adapter={
+    collection:p=>({doc:id=>({set:v=>F.setDoc(F.doc(fs,p,id),v),delete:()=>F.deleteDoc(F.doc(fs,p,id))}),
+      onSnapshot:(cb,err)=>F.onSnapshot(F.collection(fs,p),s=>cb(wrapSnap(s)),err)}),
+    doc:p=>({set:v=>F.setDoc(F.doc(fs,p),v),onSnapshot:(cb,err)=>F.onSnapshot(F.doc(fs,p),s=>cb({metadata:s.metadata,exists:s.exists(),data:()=>s.data()}),err)})
+  };
+  let cur=null;
+  F.onAuthStateChanged(auth,u=>{
+    $('acctOut').hidden=!!u;$('acctIn').hidden=!u;
+    if(u){$('acctWho').textContent=(u.email||'Googleアカウント')+' でログイン中';cur=u.uid;
+      H.attach(adapter,u.uid,'アカウントに保存中（'+(u.email||'Google')+'）','スマホでもPCでも、同じアカウントでログインすれば同じ予定が見られます。')}
+    else if(cur){cur=null;H.detach(true)}
+    else H.detach(false);
+  });
+  const creds=()=>[$('aMail').value.trim(),$('aPass').value];
+  $('acctOut').addEventListener('submit',async e=>{e.preventDefault();msg('ログインしています…');
+    try{await F.signInWithEmailAndPassword(auth,...creds());msg('');$('aPass').value='';H.toast('ログインしました')}catch(x){msg(em(x))}});
+  $('aSignup').addEventListener('click',async()=>{msg('登録しています…');
+    try{await F.createUserWithEmailAndPassword(auth,...creds());msg('');$('aPass').value='';H.toast('登録しました。この端末の予定もアカウントに保存します')}catch(x){msg(em(x))}});
+  $('aGoogle').addEventListener('click',async()=>{try{await F.signInWithPopup(auth,new F.GoogleAuthProvider());msg('')}catch(x){msg(em(x))}});
+  $('aReset').addEventListener('click',async()=>{const m=$('aMail').value.trim();if(!m)return msg('上にメールアドレスを入れてから押してください。');
+    try{await F.sendPasswordResetEmail(auth,m);msg('パスワード再設定のメールを送りました。迷惑メールフォルダも確認してください。')}catch(x){msg(em(x))}});
+  $('aLogout').addEventListener('click',async()=>{await F.signOut(auth);H.toast('ログアウトしました')});
 }
 </script>
 </body>
