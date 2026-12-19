@@ -90,6 +90,15 @@ select.mini{width:auto;min-height:44px;font-weight:700;border-radius:12px;paddin
 .today .dot{width:10px;height:10px;border-radius:50%;background:var(--c)}
 .today .tt{overflow-wrap:anywhere}.today .tt small{display:block;color:var(--sub);font-size:13px}
 .today .done .tt{text-decoration:line-through;opacity:.55}
+ .todo{border-top:1px solid var(--line);margin-top:8px;padding-top:10px}
+.todo h3{margin:0 0 4px;font-size:15px}
+.todo ul{list-style:none;margin:0;padding:0}
+.todo li{display:grid;grid-template-columns:40px minmax(0,1fr) 36px;gap:8px;align-items:center;min-height:44px}
+.todo li .ck{position:static;transform:none;width:40px;height:44px}
+.todo li .tx{overflow-wrap:anywhere}.todo li .tx small{color:var(--sub);font-size:12px;margin-left:6px}
+.todo li.done .tx{text-decoration:line-through;opacity:.55}
+.todo .rm{border:0;background:none;color:var(--sub);font-size:20px;width:36px;height:44px;cursor:pointer}
+.todoadd{display:flex;gap:8px;margin-top:6px}.todoadd input{flex:1;min-width:0}.todoadd .btn{flex:none}
 .today .empty{color:var(--sub);font-size:14px;margin:4px 0}
 .items li{position:relative}
 .item .ckpad{width:40px}
@@ -178,6 +187,7 @@ details.opt .in{display:grid;gap:10px;padding:0 12px 12px}
 .sheethead h2{font-size:22px;font-weight:900}
 .modes{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--soft);border-radius:12px;padding:4px;margin-bottom:14px}
 .modes button{border:0;background:none;border-radius:9px;min-height:44px;font-weight:700;font-size:15px;cursor:pointer;color:var(--sub)}
+.modes.scope{grid-template-columns:repeat(3,1fr);margin:4px 0 12px}.cfil .modes.scope{flex:1 1 100%;margin:0 0 4px}
 .modes button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
 form{display:grid;gap:12px}
 .editbar{display:flex;gap:8px;flex-wrap:wrap}
@@ -265,7 +275,10 @@ form{display:grid;gap:12px}
   <main>
     <section class="view" id="v-list" aria-labelledby="listT">
       <div id="nextMain"></div>
-      <section class="card today" id="todayBox" aria-labelledby="todayT"></section>
+      <section class="card today" id="todayBox" aria-labelledby="todayT"><div id="todayEv"></div>
+        <div class="todo"><h3 id="todoT">やること</h3><ul id="todoList" aria-labelledby="todoT"></ul>
+          <form id="todoForm" class="todoadd" autocomplete="off"><label class="sr" for="todoIn">やることを追加</label><input id="todoIn" maxlength="60" placeholder="やることを追加（例：振込、CD予約）" enterkeyhint="done"><button class="btn" type="submit">追加</button></form></div></section>
+      <div class="modes scope" role="group" aria-label="表示する予定"><button type="button" data-scope="all">すべて</button><button type="button" data-scope="arashi">嵐</button><button type="button" data-scope="mine">わたし</button></div>
       <div class="card mf"><h2 id="mfT">メンバーで絞り込み</h2><div class="mrow" id="mrow" role="group" aria-labelledby="mfT"></div></div>
       <button class="card roomin" id="roomIn"><img id="roomInImg" alt=""><span id="roomInLabel">推しの部屋</span><span class="chev" aria-hidden="true">›</span></button>
       <div class="lhead">
@@ -281,6 +294,7 @@ form{display:grid;gap:12px}
 
     <section class="view" id="v-cal" hidden aria-labelledby="month">
       <div class="cfil">
+        <div class="modes scope" role="group" aria-label="表示する予定"><button type="button" data-scope="all">すべて</button><button type="button" data-scope="arashi">嵐</button><button type="button" data-scope="mine">わたし</button></div>
         <label class="sr" for="memSel">メンバーで絞り込み</label><select class="mini" id="memSel"></select>
         <label class="sr" for="catSel2">種類で絞り込み</label><select class="mini" id="catSel2"></select>
       </div>
@@ -448,15 +462,16 @@ const heart=k=>k==='all'?`<svg viewBox="0 0 24 24" aria-hidden="true">${MINI.map
 
 // ---- state (keys kept from earlier versions) ----
 const LS='arashiHub.v1';
-let items={}, renew={}, db=null, uid=null;
-let filterM='all', filterCat='all', showPast=false, selDay=todayS(), editId=null, view='list';
+let items={}, renew={}, todos={}, db=null, uid=null;
+let scope='all', filterM='all', filterCat='all', showPast=false, selDay=todayS(), editId=null, view='list';
 let calM=new Date(); calM.setDate(1);
 let oshi='';
 const ROOM_ON=false; // 推しの部屋を戻すときは true
 try{const v=localStorage.getItem('arashiHub.view');if(['list','cal','mem','set'].concat(ROOM_ON?['room']:[]).includes(v))view=v}catch(e){}
+try{const v=localStorage.getItem('arashiHub.scope');if(['all','arashi','mine'].includes(v))scope=v}catch(e){}
 try{oshi=localStorage.getItem('arashiHub.oshi')||'';if(mBy[oshi])filterM=oshi}catch(e){}
-const load=()=>{try{const j=JSON.parse(localStorage.getItem(LS)||'{}');items=j.items||{};renew=j.renew||{}}catch(e){}};
-const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify({items,renew}))}catch(e){}};
+const load=()=>{try{const j=JSON.parse(localStorage.getItem(LS)||'{}');items=j.items||{};renew=j.renew||{};todos=j.todos||{}}catch(e){}};
+const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify({items,renew,todos}))}catch(e){}};
 const col=()=>db.collection('data/users/'+uid);
 const setDoc=()=>db.doc('data/users/'+uid+'/lists/settings/renew');
 const strip=it=>{const o={...it};delete o._local;return o};
@@ -484,7 +499,7 @@ function samples(){
   ];
 }
 function base(){const own=Object.values(items);return {all:own.length?own:samples(),isSample:!own.length}}
-const pass=it=>(filterM==='all'||(it.members||[]).includes(filterM))&&(filterCat==='all'||grp(filterCat)[2].includes(it.cat));
+const pass=it=>(scope==='all'||(scope==='mine')===(it.cat==='mine'))&&(scope==='mine'||filterM==='all'||(it.members||[]).includes(filterM))&&(filterCat==='all'||grp(filterCat)[2].includes(it.cat));
 const colorOf=it=>{if(it.cat==='mine')return 'var(--me)';const ms=it.members||[];return ms.length===1&&mBy[ms[0]]?mBy[ms[0]].c:'var(--all)'};
 const whoCat=it=>it.cat==='mine'&&!(it.members||[]).length?'わたしの予定':who(it)+' / '+catName(it.cat);
 const sortFn=(a,b)=>(a.date+(a.time||'99')).localeCompare(b.date+(b.time||'99'));
@@ -512,10 +527,13 @@ function renderNext(){
   $('nextMain').innerHTML=h;$('nextAside').innerHTML=h;
 }
 function renderFilters(){
+  document.querySelectorAll('[data-scope]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.scope===scope)));
+  document.querySelector('#v-list .mf').hidden=scope==='mine';$('memSel').hidden=scope==='mine';
   const opts=[['all','全員','var(--all)']].concat(M.map(m=>[m.k,m.s,m.c]));
   $('mrow').innerHTML=opts.map(([k,n,c])=>`<button class="mb" style="--c:${c}" data-m="${k}" aria-pressed="${filterM===k}">${heart(k)}<span>${esc(n)}</span></button>`).join('');
-  const catOpts='<option value="all">すべての種類</option>'+GROUPS.map(([k,n])=>`<option value="${k}">${esc(n)}</option>`).join('');
-  for(const id of ['catSel','catSel2']){$(id).innerHTML=catOpts;$(id).value=filterCat}
+  const catOpts='<option value="all">すべての種類</option>'+GROUPS.filter(g=>scope==='all'||(scope==='mine')===(g[0]==='me')).map(([k,n])=>`<option value="${k}">${esc(n)}</option>`).join('');
+  if(filterCat!=='all'&&scope!=='all'&&(scope==='mine')!==(filterCat==='me'))filterCat='all';
+  for(const id of ['catSel','catSel2']){$(id).innerHTML=catOpts;$(id).value=filterCat;$(id).hidden=scope==='mine'}
   $('memSel').innerHTML=opts.map(([k,n])=>`<option value="${k}">${k==='all'?'全員':esc(n)}</option>`).join('');$('memSel').value=filterM;
 }
 function renderList(){
@@ -523,7 +541,7 @@ function renderList(){
   let L=all.filter(pass).filter(it=>showPast?it.date<t:it.date>=t).sort(sortFn);if(showPast)L.reverse();
   $('listT').textContent=showPast?'過去の予定':'これからの予定';
   $('pastBtn').textContent=showPast?'これからの予定に戻る':'過去の予定を見る';
-  const parts=[];if(filterM!=='all')parts.push(mBy[filterM].s);if(filterCat!=='all')parts.push(grp(filterCat)[1]);
+  const parts=[];if(scope!=='all')parts.push(scope==='mine'?'わたし':'嵐');if(filterM!=='all'&&scope!=='mine')parts.push(mBy[filterM].s);if(filterCat!=='all')parts.push(grp(filterCat)[1]);
   $('filterInfo').textContent=(parts.length?'絞り込み：'+parts.join('・')+'　':'')+L.length+'件'+(isSample?'（例）':'');
   $('sampleNote').hidden=!isSample;
   if(!L.length){$('listBody').innerHTML=`<p class="empty">${showPast?'過去の予定はありません。':'条件に合う予定はありません。<br>＋から追加できます。'}</p>`;return}
@@ -570,11 +588,17 @@ function show(v){
 function renderToday(){
   const t=todayS(),d=new Date();
   const list=Object.values(items).filter(it=>it.date===t).sort(sortFn);
-  $('todayBox').innerHTML=`<div class="hd"><h2 id="todayT">今日 ${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）</h2><button class="add" type="button" id="addMine">＋ 自分の予定</button></div>`+
+  $('todayEv').innerHTML=`<div class="hd"><h2 id="todayT">今日 ${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）</h2><button class="add" type="button" id="addMine">＋ 自分の予定</button></div>`+
    (list.length?`<ul>${list.map(it=>`<li><button type="button" class="${it.done?'done':''}" data-id="${esc(it.id)}" style="--c:${colorOf(it)}"><span class="tm">${esc(it.time||'終日')}</span><span class="dot" aria-hidden="true"></span><span class="tt">${esc(it.title)}<small>${esc(whoCat(it))}${it.ch?' '+esc(it.ch):''}</small></span></button></li>`).join('')}</ul>`
    :'<p class="empty">今日の予定はありません。嵐の予定も自分の予定も、今日の分はここにまとめて出ます。</p>');
+  renderTodos();
 }
-function render(){renderToday();renderNext();renderFilters();renderList();renderCal()}
+function renderTodos(){
+  const t=todayS();
+  const L=Object.values(todos).filter(x=>x.date===t||(x.date<t&&(!x.done||x.doneAt===t))).sort((a,b)=>(a.done-b.done)||a.date.localeCompare(b.date)||a.created-b.created);
+  $('todoList').innerHTML=L.map(x=>`<li class="${x.done?'done':''}"><button class="ck" type="button" data-todo="${esc(x.id)}" aria-pressed="${!!x.done}" aria-label="${esc(x.text)}を${x.done?'未完了に戻す':'済みにする'}"><span>✓</span></button><span class="tx">${esc(x.text)}${x.date<t?`<small>${md(x.date)}から</small>`:''}</span><button class="rm" type="button" data-rmtodo="${esc(x.id)}" aria-label="${esc(x.text)}を消す">×</button></li>`).join('');
+}
+function render(){renderFilters();renderToday();renderNext();renderList();renderCal()}
 
 // ---- sheet / form ----
 $('fCat').innerHTML=GROUPS.map(([g,gn,ks])=>`<optgroup label="${esc(gn)}">${ks.map(k=>`<option value="${k}">${esc(catName(k))}</option>`).join('')}</optgroup>`).join('');
@@ -607,7 +631,7 @@ function openSheet(it,date,catK){
   if(it){$('fTitle').value=it.title;$('fDate').value=it.date;$('fTime').value=it.time||'';$('fCat').value=cat(it.cat)[0];setCh(it.ch||'');
     M.forEach(m=>$('fm-'+m.k).checked=(it.members||[]).includes(m.k));$('fUrl').value=it.url||'';$('fNote').value=it.note||'';
     $('optBox').open=!!(it.url||it.note);$('doneBtn').textContent=it.done?'未完了に戻す':'✓ 済みにする'}
-  else{$('fDate').value=date||todayS();if(filterM!=='all')$('fm-'+filterM).checked=true;if(filterCat!=='all')$('fCat').value=grp(filterCat)[2][0];if(catK){$('fCat').value=catK;M.forEach(m=>$('fm-'+m.k).checked=false)}setCh('');$('optBox').open=false}
+  else{$('fDate').value=date||todayS();if(filterM!=='all')$('fm-'+filterM).checked=true;if(filterCat!=='all')$('fCat').value=grp(filterCat)[2][0];if(!catK&&scope==='mine')catK='mine';if(catK){$('fCat').value=catK;M.forEach(m=>$('fm-'+m.k).checked=false)}setCh('');$('optBox').open=false}
   const u=it&&safeUrl(it.url);const ol=$('openLink');ol.hidden=!u;if(u)ol.href=u;
   $('editBtns').hidden=!it;$('delBtn').textContent='削除';pendingDel=false;
   $('modes').hidden=!!it;setMode('form');
@@ -828,10 +852,16 @@ $('toMem').addEventListener('click',()=>show('mem'));
 $('mrow').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;filterM=b.dataset.m;render()});
 for(const id of ['catSel','catSel2'])$(id).addEventListener('change',e=>{filterCat=e.target.value;render()});
 $('memSel').addEventListener('change',e=>{filterM=e.target.value;render()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-scope]');if(!b)return;scope=b.dataset.scope;try{localStorage.setItem('arashiHub.scope',scope)}catch(x){}render()});
 const onItem=e=>{const ck=e.target.closest('[data-ck]');if(ck){const it=items[ck.dataset.ck];if(it){putItem({...it,done:!it.done});toast(it.done?'未完了に戻しました':'✓ 済みにしました')}return}
   const b=e.target.closest('[data-id]');if(!b)return;const it=items[b.dataset.id];if(it)openSheet(it);else toast('例の予定は編集できません。＋から追加してください')};
 for(const id of ['listBody','dayItems','nextMain','nextAside','todayBox'])$(id).addEventListener('click',onItem);
-$('todayBox').addEventListener('click',e=>{if(e.target.closest('#addMine'))openSheet(null,todayS(),'mine')});
+$('todayBox').addEventListener('click',e=>{if(e.target.closest('#addMine'))return openSheet(null,todayS(),'mine');
+  const c=e.target.closest('[data-todo]');if(c){const x=todos[c.dataset.todo];if(x){x.done=!x.done;x.doneAt=x.done?todayS():'';saveLocal();renderTodos()}return}
+  const r=e.target.closest('[data-rmtodo]');if(r){delete todos[r.dataset.rmtodo];saveLocal();renderTodos()}});
+$('todoForm').addEventListener('submit',e=>{e.preventDefault();const v=$('todoIn').value.trim();if(!v)return;
+  const id='t'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);todos[id]={id,date:todayS(),text:v.slice(0,60),done:false,created:Date.now()};
+  $('todoIn').value='';saveLocal();renderTodos();$('todoIn').focus()});
 $('days').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;selDay=b.dataset.d;
   const d=parse(selDay);if(d.getMonth()!==calM.getMonth())calM=new Date(d.getFullYear(),d.getMonth(),1);renderCal();$('dayTitle').scrollIntoView({block:'nearest'})});
 $('prev').addEventListener('click',()=>{calM.setMonth(calM.getMonth()-1);renderCal()});
@@ -844,7 +874,7 @@ $('oshiSel').addEventListener('change',e=>{oshi=e.target.value;setTimeout(render
 
 // ---- backup ----
 $('exportBtn').addEventListener('click',async()=>{
-  const txt=JSON.stringify({items:Object.values(items).map(strip),renew},null,1);$('io').value=txt;
+  const txt=JSON.stringify({items:Object.values(items).map(strip),renew,todos:Object.values(todos)},null,1);$('io').value=txt;
   try{await navigator.clipboard.writeText(txt);$('ioMsg').textContent=Object.keys(items).length+'件をコピーしました。メモアプリなどに貼って保存できます。'}
   catch(e){$('ioMsg').textContent='上の欄に書き出しました。全選択してコピーしてください。'}
 });
@@ -855,6 +885,8 @@ $('importBtn').addEventListener('click',async()=>{
     if(items[r.id])up++;
     await putItem({id:r.id,date:r.date,time:String(r.time||''),cat:CATS.some(c=>c[0]===r.cat)?r.cat:'other',title:String(r.title),
       members:(r.members||[]).filter(k=>mBy[k]),url:String(r.url||''),ch:String(r.ch||'').slice(0,20),note:String(r.note||''),done:!!r.done,created:r.created||Date.now()});n++}
+  if(Array.isArray(j.todos))for(const x of j.todos){if(x&&typeof x.id==='string'&&/^\d{4}-\d\d-\d\d$/.test(x.date||'')&&x.text)todos[x.id]={id:x.id,date:x.date,text:String(x.text).slice(0,60),done:!!x.done,doneAt:String(x.doneAt||''),created:+x.created||Date.now()}}
+  saveLocal();renderTodos();
   if(j.renew&&typeof j.renew==='object'){for(const k of Object.keys(j.renew))if(mBy[k]&&/^\d{4}-\d\d-\d\d$/.test(j.renew[k]))renew[k]=j.renew[k];renderMembers();putRenew()}
   $('ioMsg').textContent=`${n}件を読み込みました（新規${n-up}件・上書き${up}件）。`;
 });
