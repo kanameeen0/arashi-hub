@@ -407,9 +407,10 @@ form{display:grid;gap:12px}
       <label><span>種類 <span class="req">*</span></span><select id="fCat"></select></label>
       <div id="chBox" hidden><label>放送局・配信先<select id="fCh"></select></label>
         <label id="chOtherL" hidden>放送局名<input id="fChOther" maxlength="20" placeholder="例：BS日テレ"></label></div>
+      <label>場所<input id="fPlace" maxlength="60" placeholder="例：東京ドーム"></label>
       <div class="row2 r2b">
-        <label>場所<input id="fPlace" maxlength="60" placeholder="例：東京ドーム"></label>
-        <label>整理番号・座席<input id="fSeat" maxlength="40" placeholder="例：A123 / 2階 5列"></label>
+        <label>整理番号<input id="fNum" maxlength="20" placeholder="例：A123"></label>
+        <label>座席<input id="fSeat" maxlength="40" placeholder="例：2階 5列 12番"></label>
       </div>
       <fieldset><legend>メンバー（選ばなければ嵐・全体）</legend><div class="pick" id="fMembers"></div></fieldset>
       <details class="opt" id="optBox"><summary>リンク・メモ（任意）<span>入力する ›</span></summary>
@@ -644,7 +645,7 @@ let lastFocus=null,pendingDel=false;
 const clearErr=()=>{$('eTime').textContent='';$('tHint').hidden=true;$('eTitle').textContent='';$('eDate').textContent='';$('eUrl').textContent=''};
 function openSheet(it,date,catK){
   lastFocus=document.activeElement;editId=it?it.id:null;$('form').reset();clearErr();
-  if(it){$('fTitle').value=it.title;$('fDate').value=it.date;$('fTime').value=it.time||'';$('fCat').value=cat(it.cat)[0];setCh(it.ch||'');$('fPlace').value=it.place||'';$('fSeat').value=it.seat||'';
+  if(it){$('fTitle').value=it.title;$('fDate').value=it.date;$('fTime').value=it.time||'';$('fCat').value=cat(it.cat)[0];setCh(it.ch||'');$('fPlace').value=it.place||'';$('fSeat').value=it.seat||'';$('fNum').value=it.num||'';
     M.forEach(m=>$('fm-'+m.k).checked=(it.members||[]).includes(m.k));$('fUrl').value=it.url||'';$('fNote').value=it.note||'';
     $('optBox').open=!!(it.url||it.note);$('doneBtn').textContent=it.done?'未完了に戻す':'✓ 済みにする'}
   else{$('fDate').value=date||todayS();if(filterM!=='all')$('fm-'+filterM).checked=true;if(filterCat!=='all')$('fCat').value=grp(filterCat)[2][0];if(!catK&&scope==='mine')catK='mine';if(catK){$('fCat').value=catK;M.forEach(m=>$('fm-'+m.k).checked=false)}setCh('');$('optBox').open=false}
@@ -672,7 +673,7 @@ $('form').addEventListener('submit',e=>{
   if(bad){bad.focus();return}
   const old=editId&&items[editId];
   const it={id:editId||('i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),
-    date:tm.next?addDay(date,1):date,time:tm.v,cat:$('fCat').value,ch:getCh(),place:$('fPlace').value.trim(),seat:$('fSeat').value.trim(),title,
+    date:tm.next?addDay(date,1):date,time:tm.v,cat:$('fCat').value,ch:getCh(),place:$('fPlace').value.trim(),seat:$('fSeat').value.trim(),num:$('fNum').value.trim(),title,
     members:M.map(m=>m.k).filter(k=>$('fm-'+k).checked),url,note:$('fNote').value.trim(),
     done:old?!!old.done:false,created:old?old.created:Date.now()};
   putItem(it);closeSheet();toast(old?'保存しました':'予定を追加しました');
@@ -901,7 +902,7 @@ $('importBtn').addEventListener('click',async()=>{
   for(const r of arr){if(!r||typeof r.id!=='string'||!/^\d{4}-\d\d-\d\d$/.test(r.date||'')||!r.title)continue;
     if(items[r.id])up++;
     await putItem({id:r.id,date:r.date,time:String(r.time||''),cat:CATS.some(c=>c[0]===r.cat)?r.cat:'other',title:String(r.title),
-      members:(r.members||[]).filter(k=>mBy[k]),url:String(r.url||''),ch:String(r.ch||'').slice(0,20),place:String(r.place||'').slice(0,60),seat:String(r.seat||'').slice(0,40),note:String(r.note||''),done:!!r.done,created:r.created||Date.now()});n++}
+      members:(r.members||[]).filter(k=>mBy[k]),url:String(r.url||''),ch:String(r.ch||'').slice(0,20),place:String(r.place||'').slice(0,60),seat:String(r.seat||'').slice(0,40),num:String(r.num||'').slice(0,20),note:String(r.note||''),done:!!r.done,created:r.created||Date.now()});n++}
   if(Array.isArray(j.todos))for(const x of j.todos){if(x&&typeof x.id==='string'&&/^\d{4}-\d\d-\d\d$/.test(x.date||'')&&x.text)todos[x.id]={id:x.id,date:x.date,text:String(x.text).slice(0,60),done:!!x.done,doneAt:String(x.doneAt||''),created:+x.created||Date.now()}}
   saveLocal();renderTodos();
   if(j.renew&&typeof j.renew==='object'){for(const k of Object.keys(j.renew))if(mBy[k]&&/^\d{4}-\d\d-\d\d$/.test(j.renew[k]))renew[k]=j.renew[k];renderMembers();putRenew()}
@@ -945,7 +946,7 @@ function icsText(it){
   else{const n=parse(it.date);n.setDate(n.getDate()+1);when=`DTSTART;VALUE=DATE:${d}\r\nDTEND;VALUE=DATE:${ymd(n).replace(/-/g,'')}`}
   const al=(tr,txt)=>`BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:${e(txt)}\r\nTRIGGER:${tr}\r\nEND:VALARM`;
   const alarms=[al('-P1D','明日：'+it.title)];if(DL.has(it.cat)&&it.time)alarms.push(al('-PT3H','あと3時間：'+it.title));
-  const desc=[who(it)+' / '+catName(it.cat)+(it.ch?' '+it.ch:''),it.seat?'整理番号・座席：'+it.seat:'',it.note,it.url].filter(Boolean).join('\n');
+  const desc=[who(it)+' / '+catName(it.cat)+(it.ch?' '+it.ch:''),it.num?'整理番号：'+it.num:'',it.seat?'座席：'+it.seat:'',it.note,it.url].filter(Boolean).join('\n');
   return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//arashi-hub//JA','CALSCALE:GREGORIAN','BEGIN:VEVENT',`UID:${it.id}@arashi-hub`,`DTSTAMP:${st}`,when,
     `SUMMARY:${e((DL.has(it.cat)?'【締切】':'')+it.title)}`,`DESCRIPTION:${e(desc)}`,it.place?`LOCATION:${e(it.place)}`:'',it.url?`URL:${it.url}`:'',...alarms,'END:VEVENT','END:VCALENDAR'].filter(Boolean).join('\r\n');
 }
