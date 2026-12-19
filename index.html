@@ -156,6 +156,13 @@ input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:va
 textarea{min-height:72px}
 .err{color:var(--dl);font-size:14px;font-weight:700;min-height:0}
 .row2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px}
+.r2b{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.tfield{display:grid;gap:4px;align-content:start}.tfield>label{display:block}
+.tin{position:relative;display:flex;gap:6px;align-items:center}
+.tin #fTime{flex:1;min-width:0}
+.tpick{flex:none;width:44px;height:44px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--btn);display:grid;place-items:center;cursor:pointer}
+.tpickin{position:absolute;right:0;bottom:0;width:44px;height:44px;opacity:0;pointer-events:none;border:0;padding:0;min-height:0}
+.place{color:var(--btn);text-decoration:underline;text-underline-offset:2px}
 fieldset{border:0;padding:0;margin:0}
 legend{font-size:15px;font-weight:700;padding:0;margin-bottom:6px}
 .pick{display:flex;flex-wrap:wrap;gap:6px}
@@ -394,12 +401,16 @@ form{display:grid;gap:12px}
       <div class="err" id="eTitle" role="alert"></div>
       <div class="row2">
         <label><span>日付 <span class="req">*</span></span><input type="date" id="fDate" aria-describedby="eDate"></label>
-        <label>時刻<input id="fTime" inputmode="numeric" placeholder="例 19:00" maxlength="8" aria-describedby="eTime"></label>
+        <div class="tfield"><label for="fTime">時刻</label><div class="tin"><input id="fTime" inputmode="numeric" placeholder="例 19:00" maxlength="8" aria-describedby="eTime"><button type="button" class="tpick" id="tPickBtn" aria-label="時刻を選ぶ"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><input type="time" id="tPick" tabindex="-1" aria-hidden="true" class="tpickin"></div></div>
       </div>
       <div class="err" id="eDate" role="alert"></div><div class="err" id="eTime" role="alert"></div><p class="hint" id="tHint" hidden></p>
       <label><span>種類 <span class="req">*</span></span><select id="fCat"></select></label>
       <div id="chBox" hidden><label>放送局・配信先<select id="fCh"></select></label>
         <label id="chOtherL" hidden>放送局名<input id="fChOther" maxlength="20" placeholder="例：BS日テレ"></label></div>
+      <div class="row2 r2b">
+        <label>場所<input id="fPlace" maxlength="60" placeholder="例：東京ドーム"></label>
+        <label>整理番号・座席<input id="fSeat" maxlength="40" placeholder="例：A123 / 2階 5列"></label>
+      </div>
       <fieldset><legend>メンバー（選ばなければ嵐・全体）</legend><div class="pick" id="fMembers"></div></fieldset>
       <details class="opt" id="optBox"><summary>リンク・メモ（任意）<span>入力する ›</span></summary>
         <div class="in">
@@ -412,6 +423,7 @@ form{display:grid;gap:12px}
       <div class="editbar" id="editBtns" hidden>
         <button class="btn" type="button" id="doneBtn">✓ 済みにする</button>
         <button class="btn" type="button" id="icsBtn">スマホのカレンダーに入れる</button>
+        <a class="btn" id="mapLink" target="_blank" rel="noopener" hidden>地図で開く ↗</a>
         <a class="btn" id="openLink" target="_blank" rel="noopener" hidden>リンクを開く ↗</a>
         <button class="btn danger" type="button" id="delBtn">削除</button>
       </div>
@@ -502,6 +514,8 @@ function base(){const own=Object.values(items);return {all:own.length?own:sample
 const pass=it=>(scope==='all'||(scope==='mine')===(it.cat==='mine'))&&(scope==='mine'||filterM==='all'||(it.members||[]).includes(filterM))&&(filterCat==='all'||grp(filterCat)[2].includes(it.cat));
 const colorOf=it=>{if(it.cat==='mine')return 'var(--me)';const ms=it.members||[];return ms.length===1&&mBy[ms[0]]?mBy[ms[0]].c:'var(--all)'};
 const whoCat=it=>it.cat==='mine'&&!(it.members||[]).length?'わたしの予定':who(it)+' / '+catName(it.cat);
+const isApple=/iPhone|iPad|Macintosh/.test(navigator.userAgent)&&'ontouchend' in document;
+const mapUrl=q=>isApple?'https://maps.apple.com/?q='+encodeURIComponent(q):'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);
 const sortFn=(a,b)=>(a.date+(a.time||'99')).localeCompare(b.date+(b.time||'99'));
 const who=it=>(it.members||[]).map(k=>mBy[k]?.s).filter(Boolean).join('・')||(it.cat==='mine'?'わたし':'嵐');
 function itemHTML(it){
@@ -511,7 +525,7 @@ function itemHTML(it){
   else if(!it.done&&dd===0)w=' <span class="now">今日</span>';
   return `<li><button class="item${it.done?' done':''}" style="--c:${colorOf(it)}" data-id="${esc(it.id)}" aria-label="${d.getMonth()+1}月${d.getDate()}日 ${esc(it.title)} ${esc(who(it))} ${esc(catName(it.cat))}${it.done?' 完了':''}">
     <span class="d"><b>${d.getDate()}</b><small>${WD[d.getDay()]}</small></span>
-    <span><span class="t">${esc(it.title)}</span><br><span class="s">${esc(whoCat(it))}${it.ch?' '+esc(it.ch):''}${it.time?' '+esc(it.time):''}${w}${it.done?'・済み':''}</span></span>
+    <span><span class="t">${esc(it.title)}</span><br><span class="s">${esc(whoCat(it))}${it.ch?' '+esc(it.ch):''}${it.time?' '+esc(it.time):''}${it.place?' ・📍'+esc(it.place):''}${w}${it.done?'・済み':''}</span></span>
     <span class="ckpad" aria-hidden="true"></span></button>${it.sample?'':`<button class="ck" type="button" data-ck="${esc(it.id)}" aria-pressed="${!!it.done}" aria-label="${esc(it.title)}を${it.done?'未完了に戻す':'済みにする'}"><span>✓</span></button>`}</li>`;
 }
 
@@ -589,7 +603,7 @@ function renderToday(){
   const t=todayS(),d=new Date();
   const list=Object.values(items).filter(it=>it.date===t).sort(sortFn);
   $('todayEv').innerHTML=`<div class="hd"><h2 id="todayT">今日 ${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）</h2><button class="add" type="button" id="addMine">＋ 自分の予定</button></div>`+
-   (list.length?`<ul>${list.map(it=>`<li><button type="button" class="${it.done?'done':''}" data-id="${esc(it.id)}" style="--c:${colorOf(it)}"><span class="tm">${esc(it.time||'終日')}</span><span class="dot" aria-hidden="true"></span><span class="tt">${esc(it.title)}<small>${esc(whoCat(it))}${it.ch?' '+esc(it.ch):''}</small></span></button></li>`).join('')}</ul>`
+   (list.length?`<ul>${list.map(it=>`<li><button type="button" class="${it.done?'done':''}" data-id="${esc(it.id)}" style="--c:${colorOf(it)}"><span class="tm">${esc(it.time||'終日')}</span><span class="dot" aria-hidden="true"></span><span class="tt">${esc(it.title)}<small>${esc(whoCat(it))}${it.ch?' '+esc(it.ch):''}${it.place?' ・📍'+esc(it.place):''}</small></span></button></li>`).join('')}</ul>`
    :'<p class="empty">今日の予定はありません。嵐の予定も自分の予定も、今日の分はここにまとめて出ます。</p>');
   renderTodos();
 }
@@ -622,17 +636,20 @@ function normTime(raw){
   return {v:pad(h%24)+':'+pad(mi),next:h>=24};
 }
 const addDay=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ymd(d)};
+$('tPickBtn').addEventListener('click',()=>{const p=$('tPick');const r=normTime($('fTime').value);p.value=r.v&&!r.next?r.v:'';try{p.showPicker()}catch(e){p.style.pointerEvents='auto';p.focus();p.click()}});
+$('tPick').addEventListener('change',e=>{if(e.target.value){$('fTime').value=e.target.value;$('eTime').textContent='';$('tHint').hidden=true}e.target.style.pointerEvents='none'});
 $('fTime').addEventListener('blur',()=>{const r=normTime($('fTime').value);$('eTime').textContent=r.err||'';if(!r.err&&r.v){$('fTime').value=r.next?$('fTime').value.trim():r.v}
   $('tHint').hidden=!r.next;if(r.next)$('tHint').textContent=`深夜の時刻なので、翌日（${$('fDate').value?md(addDay($('fDate').value,1)):'翌日'}）の ${r.v} として保存します。`});
 let lastFocus=null,pendingDel=false;
 const clearErr=()=>{$('eTime').textContent='';$('tHint').hidden=true;$('eTitle').textContent='';$('eDate').textContent='';$('eUrl').textContent=''};
 function openSheet(it,date,catK){
   lastFocus=document.activeElement;editId=it?it.id:null;$('form').reset();clearErr();
-  if(it){$('fTitle').value=it.title;$('fDate').value=it.date;$('fTime').value=it.time||'';$('fCat').value=cat(it.cat)[0];setCh(it.ch||'');
+  if(it){$('fTitle').value=it.title;$('fDate').value=it.date;$('fTime').value=it.time||'';$('fCat').value=cat(it.cat)[0];setCh(it.ch||'');$('fPlace').value=it.place||'';$('fSeat').value=it.seat||'';
     M.forEach(m=>$('fm-'+m.k).checked=(it.members||[]).includes(m.k));$('fUrl').value=it.url||'';$('fNote').value=it.note||'';
     $('optBox').open=!!(it.url||it.note);$('doneBtn').textContent=it.done?'未完了に戻す':'✓ 済みにする'}
   else{$('fDate').value=date||todayS();if(filterM!=='all')$('fm-'+filterM).checked=true;if(filterCat!=='all')$('fCat').value=grp(filterCat)[2][0];if(!catK&&scope==='mine')catK='mine';if(catK){$('fCat').value=catK;M.forEach(m=>$('fm-'+m.k).checked=false)}setCh('');$('optBox').open=false}
   const u=it&&safeUrl(it.url);const ol=$('openLink');ol.hidden=!u;if(u)ol.href=u;
+  const ml=$('mapLink');ml.hidden=!(it&&it.place);if(it&&it.place)ml.href=mapUrl(it.place);
   $('editBtns').hidden=!it;$('delBtn').textContent='削除';pendingDel=false;
   $('modes').hidden=!!it;setMode('form');
   $('scrim').hidden=false;document.body.style.overflow='hidden';
@@ -655,7 +672,7 @@ $('form').addEventListener('submit',e=>{
   if(bad){bad.focus();return}
   const old=editId&&items[editId];
   const it={id:editId||('i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),
-    date:tm.next?addDay(date,1):date,time:tm.v,cat:$('fCat').value,ch:getCh(),title,
+    date:tm.next?addDay(date,1):date,time:tm.v,cat:$('fCat').value,ch:getCh(),place:$('fPlace').value.trim(),seat:$('fSeat').value.trim(),title,
     members:M.map(m=>m.k).filter(k=>$('fm-'+k).checked),url,note:$('fNote').value.trim(),
     done:old?!!old.done:false,created:old?old.created:Date.now()};
   putItem(it);closeSheet();toast(old?'保存しました':'予定を追加しました');
@@ -884,7 +901,7 @@ $('importBtn').addEventListener('click',async()=>{
   for(const r of arr){if(!r||typeof r.id!=='string'||!/^\d{4}-\d\d-\d\d$/.test(r.date||'')||!r.title)continue;
     if(items[r.id])up++;
     await putItem({id:r.id,date:r.date,time:String(r.time||''),cat:CATS.some(c=>c[0]===r.cat)?r.cat:'other',title:String(r.title),
-      members:(r.members||[]).filter(k=>mBy[k]),url:String(r.url||''),ch:String(r.ch||'').slice(0,20),note:String(r.note||''),done:!!r.done,created:r.created||Date.now()});n++}
+      members:(r.members||[]).filter(k=>mBy[k]),url:String(r.url||''),ch:String(r.ch||'').slice(0,20),place:String(r.place||'').slice(0,60),seat:String(r.seat||'').slice(0,40),note:String(r.note||''),done:!!r.done,created:r.created||Date.now()});n++}
   if(Array.isArray(j.todos))for(const x of j.todos){if(x&&typeof x.id==='string'&&/^\d{4}-\d\d-\d\d$/.test(x.date||'')&&x.text)todos[x.id]={id:x.id,date:x.date,text:String(x.text).slice(0,60),done:!!x.done,doneAt:String(x.doneAt||''),created:+x.created||Date.now()}}
   saveLocal();renderTodos();
   if(j.renew&&typeof j.renew==='object'){for(const k of Object.keys(j.renew))if(mBy[k]&&/^\d{4}-\d\d-\d\d$/.test(j.renew[k]))renew[k]=j.renew[k];renderMembers();putRenew()}
@@ -928,9 +945,9 @@ function icsText(it){
   else{const n=parse(it.date);n.setDate(n.getDate()+1);when=`DTSTART;VALUE=DATE:${d}\r\nDTEND;VALUE=DATE:${ymd(n).replace(/-/g,'')}`}
   const al=(tr,txt)=>`BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:${e(txt)}\r\nTRIGGER:${tr}\r\nEND:VALARM`;
   const alarms=[al('-P1D','明日：'+it.title)];if(DL.has(it.cat)&&it.time)alarms.push(al('-PT3H','あと3時間：'+it.title));
-  const desc=[who(it)+' / '+catName(it.cat)+(it.ch?' '+it.ch:''),it.note,it.url].filter(Boolean).join('\n');
+  const desc=[who(it)+' / '+catName(it.cat)+(it.ch?' '+it.ch:''),it.seat?'整理番号・座席：'+it.seat:'',it.note,it.url].filter(Boolean).join('\n');
   return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//arashi-hub//JA','CALSCALE:GREGORIAN','BEGIN:VEVENT',`UID:${it.id}@arashi-hub`,`DTSTAMP:${st}`,when,
-    `SUMMARY:${e((DL.has(it.cat)?'【締切】':'')+it.title)}`,`DESCRIPTION:${e(desc)}`,it.url?`URL:${it.url}`:'',...alarms,'END:VEVENT','END:VCALENDAR'].filter(Boolean).join('\r\n');
+    `SUMMARY:${e((DL.has(it.cat)?'【締切】':'')+it.title)}`,`DESCRIPTION:${e(desc)}`,it.place?`LOCATION:${e(it.place)}`:'',it.url?`URL:${it.url}`:'',...alarms,'END:VEVENT','END:VCALENDAR'].filter(Boolean).join('\r\n');
 }
 async function shareIcs(text,name,title){
   const f=new File([text],name+'.ics',{type:'text/calendar'});
