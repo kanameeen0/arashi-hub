@@ -165,6 +165,7 @@ textarea{min-height:72px}
 .acct{display:grid;gap:10px;margin-top:10px}.acct .editbar{margin:0}
 .linkbtn{border:0;background:none;color:var(--btn);text-decoration:underline;font:inherit;font-size:14px;padding:6px 0;justify-self:start;cursor:pointer}
 #acctIn{margin-top:10px}#acctWho{font-weight:700}
+.endl{margin-top:-2px}
 .place{color:var(--btn);text-decoration:underline;text-underline-offset:2px}
 fieldset{border:0;padding:0;margin:0}
 legend{font-size:15px;font-weight:700;padding:0;margin-bottom:6px}
@@ -418,6 +419,7 @@ form{display:grid;gap:12px}
         <label><span>日付 <span class="req">*</span></span><input type="date" id="fDate" aria-describedby="eDate"></label>
         <div class="tfield"><label for="fTime">時刻</label><div class="tin"><input id="fTime" inputmode="numeric" placeholder="例 19:00" maxlength="8" aria-describedby="eTime"><button type="button" class="tpick" id="tPickBtn" aria-label="時刻を選ぶ"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><input type="time" id="tPick" tabindex="-1" aria-hidden="true" class="tpickin"></div></div>
       </div>
+      <label class="endl">終了日（期間があるとき）<input type="date" id="fEnd" aria-describedby="eDate"></label>
       <div class="err" id="eDate" role="alert"></div><div class="err" id="eTime" role="alert"></div><p class="hint" id="tHint" hidden></p>
       <label><span>種類 <span class="req">*</span></span><select id="fCat"></select></label>
       <div id="chBox" hidden><label>放送局・配信先<select id="fCh"></select></label>
@@ -535,26 +537,30 @@ const colorOf=it=>{if(it.cat==='mine')return 'var(--me)';const ms=it.members||[]
 const whoCat=it=>it.cat==='mine'&&!(it.members||[]).length?'わたしの予定':who(it)+' / '+catName(it.cat);
 const isApple=/iPhone|iPad|Macintosh/.test(navigator.userAgent)&&'ontouchend' in document;
 const mapUrl=q=>isApple?'https://maps.apple.com/?q='+encodeURIComponent(q):'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);
+const endOf=it=>it.end&&it.end>it.date?it.end:it.date;
+const onDay=(it,d)=>it.date<=d&&d<=endOf(it);
+const rangeTxt=it=>it.end&&it.end>it.date?'〜'+md(it.end):'';
 const sortFn=(a,b)=>(a.date+(a.time||'99')).localeCompare(b.date+(b.time||'99'));
 const who=it=>(it.members||[]).map(k=>mBy[k]?.s).filter(Boolean).join('・')||(it.cat==='mine'?'わたし':'嵐');
 function itemHTML(it){
-  const d=parse(it.date),dd=daysTo(it.date);
+  const d=parse(it.date),dd=daysTo(DL.has(it.cat)?endOf(it):it.date),ongo=daysTo(it.date)<0&&daysTo(endOf(it))>=0;
   let w='';
-  if(!it.done&&dd>=0&&DL.has(it.cat))w=dd===0?' <span class="now">今日まで</span>':`<span class="w">・あと${dd}日</span>`;
+  if(!it.done&&ongo&&!DL.has(it.cat))w=' <span class="now">開催中</span>';
+  else if(!it.done&&dd>=0&&DL.has(it.cat))w=dd===0?' <span class="now">今日まで</span>':`<span class="w">・あと${dd}日</span>`;
   else if(!it.done&&dd===0)w=' <span class="now">今日</span>';
   return `<li><button class="item${it.done?' done':''}" style="--c:${colorOf(it)}" data-id="${esc(it.id)}" aria-label="${d.getMonth()+1}月${d.getDate()}日 ${esc(it.title)} ${esc(who(it))} ${esc(catName(it.cat))}${it.done?' 完了':''}">
     <span class="d"><b>${d.getDate()}</b><small>${WD[d.getDay()]}</small></span>
-    <span><span class="t">${esc(it.title)}</span><br><span class="s">${esc(whoCat(it))}${it.ch?' '+esc(it.ch):''}${it.time?' '+esc(it.time):''}${it.place?' ・📍'+esc(it.place):''}${w}${it.done?'・済み':''}</span></span>
+    <span><span class="t">${esc(it.title)}</span><br><span class="s">${esc(whoCat(it))}${rangeTxt(it)?' '+esc(rangeTxt(it)):''}${it.ch?' '+esc(it.ch):''}${it.time?' '+esc(it.time):''}${it.place?' ・📍'+esc(it.place):''}${w}${it.done?'・済み':''}</span></span>
     <span class="ckpad" aria-hidden="true"></span></button>${it.sample?'':`<button class="ck" type="button" data-ck="${esc(it.id)}" aria-pressed="${!!it.done}" aria-label="${esc(it.title)}を${it.done?'未完了に戻す':'済みにする'}"><span>✓</span></button>`}</li>`;
 }
 
 // ---- render ----
 function renderNext(){
   const {all}=base();const t=todayS();
-  const nx=all.filter(it=>pass({...it,cat:it.cat})&&DL.has(it.cat)&&!it.done&&it.date>=t).sort(sortFn)[0];
+  const nx=all.filter(it=>pass({...it,cat:it.cat})&&DL.has(it.cat)&&!it.done&&endOf(it)>=t).sort((a,b)=>(endOf(a)+(a.time||'99')).localeCompare(endOf(b)+(b.time||'99')))[0];
   let h;
-  if(nx){const d=daysTo(nx.date);
-    h=`<button class="card next" data-id="${esc(nx.id)}"><span><small>次の締切　${esc(catName(nx.cat))}</small><span class="nt">${esc(nx.title)}</span><span class="nd">${md(nx.date)}${nx.time?' '+esc(nx.time):''}・${esc(who(nx))}</span></span>
+  if(nx){const d=daysTo(endOf(nx));
+    h=`<button class="card next" data-id="${esc(nx.id)}"><span><small>次の締切　${esc(catName(nx.cat))}</small><span class="nt">${esc(nx.title)}</span><span class="nd">${nx.end&&nx.end>nx.date?md(nx.date)+'〜'+md(nx.end):md(nx.date)}${nx.time?' '+esc(nx.time):''}・${esc(who(nx))}</span></span>
       <span class="left">${d===0?'<b style="font-size:30px">今日</b><span>まで</span>':`<span>あと</span><b>${d}</b><em>日</em>`}</span></button>`}
   else h=`<div class="card next none"><span><small style="color:var(--sub)">次の締切</small><span class="nt">いま迫っている締切はありません。申込締切などを登録すると、ここに残り日数が出ます。</span></span></div>`;
   $('nextMain').innerHTML=h;$('nextAside').innerHTML=h;
@@ -571,7 +577,7 @@ function renderFilters(){
 }
 function renderList(){
   const {all,isSample}=base();const t=todayS();
-  let L=all.filter(pass).filter(it=>showPast?it.date<t:it.date>=t).sort(sortFn);if(showPast)L.reverse();
+  let L=all.filter(pass).filter(it=>showPast?endOf(it)<t:endOf(it)>=t).sort(sortFn);if(showPast)L.reverse();
   $('listT').textContent=showPast?'過去の予定':'これからの予定';
   $('pastBtn').textContent=showPast?'これからの予定に戻る':'過去の予定を見る';
   const parts=[];if(scope!=='all')parts.push(scope==='mine'?'わたし':'嵐');if(filterM!=='all'&&scope!=='mine')parts.push(mBy[filterM].s);if(filterCat!=='all')parts.push(grp(filterCat)[1]);
@@ -583,7 +589,7 @@ function renderList(){
 }
 function renderCal(){
   $('month').textContent=calM.getFullYear()+'年'+(calM.getMonth()+1)+'月';
-  const {all}=base();const by={};all.filter(pass).forEach(it=>{(by[it.date]=by[it.date]||[]).push(it)});
+  const {all}=base();const by={};all.filter(pass).forEach(it=>{const d=parse(it.date);for(let n=0;n<400;n++){const k=ymd(d);if(k>endOf(it))break;(by[k]=by[k]||[]).push(it);d.setDate(d.getDate()+1)}});
   const start=new Date(calM);start.setDate(1-calM.getDay());const t=todayS();let h='';
   for(let i=0;i<42;i++){
     const d=new Date(start);d.setDate(start.getDate()+i);const s=ymd(d);const its=(by[s]||[]).sort((a,b)=>(DL.has(b.cat)-DL.has(a.cat))||sortFn(a,b));
@@ -620,9 +626,9 @@ function show(v){
 }
 function renderToday(){
   const t=todayS(),d=new Date();
-  const list=Object.values(items).filter(it=>it.date===t).sort(sortFn);
+  const list=Object.values(items).filter(it=>onDay(it,t)).sort(sortFn);
   $('todayEv').innerHTML=`<div class="hd"><h2 id="todayT">今日 ${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）</h2><button class="add" type="button" id="addMine">＋ 自分の予定</button></div>`+
-   (list.length?`<ul>${list.map(it=>`<li><button type="button" class="${it.done?'done':''}" data-id="${esc(it.id)}" style="--c:${colorOf(it)}"><span class="tm">${esc(it.time||'終日')}</span><span class="dot" aria-hidden="true"></span><span class="tt">${esc(it.title)}<small>${esc(whoCat(it))}${it.ch?' '+esc(it.ch):''}${it.place?' ・📍'+esc(it.place):''}</small></span></button></li>`).join('')}</ul>`
+   (list.length?`<ul>${list.map(it=>`<li><button type="button" class="${it.done?'done':''}" data-id="${esc(it.id)}" style="--c:${colorOf(it)}"><span class="tm">${it.date<t?'開催中':esc(it.time||(rangeTxt(it)?'期間':'終日'))}</span><span class="dot" aria-hidden="true"></span><span class="tt">${esc(it.title)}<small>${esc(whoCat(it))}${rangeTxt(it)?' '+esc(rangeTxt(it)):''}${it.ch?' '+esc(it.ch):''}${it.place?' ・📍'+esc(it.place):''}</small></span></button></li>`).join('')}</ul>`
    :'<p class="empty">今日の予定はありません。嵐の予定も自分の予定も、今日の分はここにまとめて出ます。</p>');
   renderTodos();
 }
@@ -663,7 +669,7 @@ let lastFocus=null,pendingDel=false;
 const clearErr=()=>{$('eTime').textContent='';$('tHint').hidden=true;$('eTitle').textContent='';$('eDate').textContent='';$('eUrl').textContent=''};
 function openSheet(it,date,catK){
   lastFocus=document.activeElement;editId=it?it.id:null;$('form').reset();clearErr();
-  if(it){$('fTitle').value=it.title;$('fDate').value=it.date;$('fTime').value=it.time||'';$('fCat').value=cat(it.cat)[0];setCh(it.ch||'');$('fPlace').value=it.place||'';$('fSeat').value=it.seat||'';$('fNum').value=it.num||'';
+  if(it){$('fTitle').value=it.title;$('fDate').value=it.date;$('fTime').value=it.time||'';$('fCat').value=cat(it.cat)[0];setCh(it.ch||'');$('fPlace').value=it.place||'';$('fEnd').value=it.end||'';$('fSeat').value=it.seat||'';$('fNum').value=it.num||'';
     M.forEach(m=>$('fm-'+m.k).checked=(it.members||[]).includes(m.k));$('fUrl').value=it.url||'';$('fNote').value=it.note||'';
     $('optBox').open=!!(it.url||it.note);$('doneBtn').textContent=it.done?'未完了に戻す':'✓ 済みにする'}
   else{$('fDate').value=date||todayS();if(filterM!=='all')$('fm-'+filterM).checked=true;if(filterCat!=='all')$('fCat').value=grp(filterCat)[2][0];if(!catK&&scope==='mine')catK='mine';if(catK){$('fCat').value=catK;M.forEach(m=>$('fm-'+m.k).checked=false)}setCh('');$('optBox').open=false}
@@ -687,11 +693,12 @@ $('form').addEventListener('submit',e=>{
   if(!title){$('eTitle').textContent='タイトルを入れてください';bad=bad||$('fTitle')}
   if(!/^\d{4}-\d\d-\d\d$/.test(date)){$('eDate').textContent='日付を選んでください';bad=bad||$('fDate')}
   if(url&&!safeUrl(url)){$('eUrl').textContent='https:// から始まるリンクを入れてください';$('optBox').open=true;bad=bad||$('fUrl')}
+  const end=$('fEnd').value;if(end&&/^\d{4}-\d\d-\d\d$/.test(date)&&end<date){$('eDate').textContent='終了日は日付（開始日）より後にしてください';bad=bad||$('fEnd')}
   const tm=normTime($('fTime').value);if(tm.err){$('eTime').textContent=tm.err;bad=bad||$('fTime')}
   if(bad){bad.focus();return}
   const old=editId&&items[editId];
   const it={id:editId||('i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),
-    date:tm.next?addDay(date,1):date,time:tm.v,cat:$('fCat').value,ch:getCh(),place:$('fPlace').value.trim(),seat:$('fSeat').value.trim(),num:$('fNum').value.trim(),title,
+    date:tm.next?addDay(date,1):date,time:tm.v,cat:$('fCat').value,ch:getCh(),end:end&&end>date?end:'',place:$('fPlace').value.trim(),seat:$('fSeat').value.trim(),num:$('fNum').value.trim(),title,
     members:M.map(m=>m.k).filter(k=>$('fm-'+k).checked),url,note:$('fNote').value.trim(),
     done:old?!!old.done:false,created:old?old.created:Date.now()};
   putItem(it);closeSheet();toast(old?'保存しました':'予定を追加しました');
@@ -730,6 +737,7 @@ function localParse(text){
     const label=line.replace(re,' ').replace(/[〜~～\-－:：　\s]+/g,' ').replace(/[【】「」]/g,'').trim().slice(0,40)||'お知らせ';
     const cat=guessCat(line);const last=found[found.length-1];
     // range like 受付期間 A〜B: keep the end as deadline
+    if(found.length>1&&/〜|~|～/.test(line)&&!DL.has(cat)&&!/締切|〆|受付|申込|申し込み|エントリー/.test(line)&&found[0].date<last.date){out.push({date:found[0].date,time:found[0].time,end:last.date,title:label,cat:cat==='news'?'other':cat,ch:'',members,note:''});continue}
     const pick=found.length>1&&/〜|~|～|まで/.test(line)?[last]:found;
     const chs=[...CHALL].sort((a,b)=>b.length-a.length).find(x=>line.includes(x))||'';
     for(const f of pick)out.push({...f,title:label,cat:chs&&!(pick.length===1&&found.length>1)?'tv':(pick.length===1&&found.length>1?'deadline':cat),ch:chs,members,note:''});
@@ -786,7 +794,7 @@ function renderCands(){
   $('cands').innerHTML=cands.map((c,i)=>{const ms=c.members.map(k=>`<span class="tag m" style="--c:${mBy[k].c}">${esc(mBy[k].s)}</span>`).join('')||'<span class="tag">嵐</span>';
     return `<div class="cand" style="--c:${c.members.length===1?mBy[c.members[0]].c:'var(--all)'}">
       <div class="top2"><input type="checkbox" data-i="${i}" data-f="on" ${c.on?'checked':''} aria-label="この予定を追加する"><input data-i="${i}" data-f="title" value="${esc(c.title)}" aria-label="タイトル"></div>
-      <div class="row"><input type="date" data-i="${i}" data-f="date" value="${esc(c.date)}" aria-label="日付"><input inputmode="numeric" maxlength="8" placeholder="時刻 例 19:00" data-i="${i}" data-f="time" value="${esc(c.time)}" aria-label="時刻"></div>
+      <div class="row"><input type="date" data-i="${i}" data-f="date" value="${esc(c.date)}" aria-label="日付">${c.end?`<input type="date" data-i="${i}" data-f="end" value="${esc(c.end)}" aria-label="終了日">`:''}<input inputmode="numeric" maxlength="8" placeholder="時刻 例 19:00" data-i="${i}" data-f="time" value="${esc(c.time)}" aria-label="時刻"></div>
       <div class="row"><select data-i="${i}" data-f="cat" aria-label="種類">${CATS.map(([k,n])=>`<option value="${k}"${k===c.cat?' selected':''}>${esc(n)}</option>`).join('')}</select><div class="meta" style="margin:0">${ms}</div></div>
       ${c.note?`<div class="note" style="margin:0">${esc(c.note)}</div>`:''}</div>`}).join('');
 }
@@ -806,7 +814,7 @@ $('parseBtn').addEventListener('click',async()=>{
 $('addCands').addEventListener('click',async()=>{
   const sel=cands.filter(c=>c.on&&/^\d{4}-\d\d-\d\d$/.test(c.date)&&c.title.trim());
   if(!sel.length){$('pMsg').textContent='追加する予定にチェックを入れてください。';return}
-  for(const c of sel)await putItem({id:'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),...(()=>{const r=normTime(c.time);return r.err?{date:c.date,time:''}:{date:r.next?addDay(c.date,1):c.date,time:r.v}})(),cat:c.cat,ch:c.cat==='tv'?String(c.ch||''):'',title:c.title.trim(),members:c.members,url:'',note:c.note,done:false,created:Date.now()});
+  for(const c of sel)await putItem({id:'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),...(()=>{const r=normTime(c.time);return r.err?{date:c.date,time:''}:{date:r.next?addDay(c.date,1):c.date,time:r.v}})(),end:c.end&&c.end>c.date?c.end:'',cat:c.cat,ch:c.cat==='tv'?String(c.ch||''):'',title:c.title.trim(),members:c.members,url:'',note:c.note,done:false,created:Date.now()});
   cands=[];renderCands();$('pText').value='';shots.forEach(x=>URL.revokeObjectURL(x.url));shots=[];renderShots();$('pMsg').textContent='';closeSheet();toast(sel.length+'件追加しました');
 });
 
@@ -859,7 +867,7 @@ function roomLoop(t){
   rraf=requestAnimationFrame(roomLoop);
 }
 function charLine(k){
-  const t=todayS(),own=Object.values(items).filter(it=>!it.done&&it.date>=t&&(!(it.members||[]).length||(it.members||[]).includes(k))).sort(sortFn);
+  const t=todayS(),own=Object.values(items).filter(it=>!it.done&&endOf(it)>=t&&(!(it.members||[]).length||(it.members||[]).includes(k))).sort(sortFn);
   const dl=own.find(it=>DL.has(it.cat)),nx=own[0],L=[];
   if(dl){const d=daysTo(dl.date);L.push(d===0?`「${dl.title}」は今日までだよ！`:`「${dl.title}」まで、あと${d}日だよ`)}
   if(nx&&nx!==dl)L.push(`次は${md(nx.date)}の「${nx.title}」だよ`);
@@ -920,7 +928,7 @@ $('importBtn').addEventListener('click',async()=>{
   for(const r of arr){if(!r||typeof r.id!=='string'||!/^\d{4}-\d\d-\d\d$/.test(r.date||'')||!r.title)continue;
     if(items[r.id])up++;
     await putItem({id:r.id,date:r.date,time:String(r.time||''),cat:CATS.some(c=>c[0]===r.cat)?r.cat:'other',title:String(r.title),
-      members:(r.members||[]).filter(k=>mBy[k]),url:String(r.url||''),ch:String(r.ch||'').slice(0,20),place:String(r.place||'').slice(0,60),seat:String(r.seat||'').slice(0,40),num:String(r.num||'').slice(0,20),note:String(r.note||''),done:!!r.done,created:r.created||Date.now()});n++}
+      members:(r.members||[]).filter(k=>mBy[k]),url:String(r.url||''),ch:String(r.ch||'').slice(0,20),place:String(r.place||'').slice(0,60),end:/^\d{4}-\d\d-\d\d$/.test(r.end||'')&&r.end>r.date?r.end:'',seat:String(r.seat||'').slice(0,40),num:String(r.num||'').slice(0,20),note:String(r.note||''),done:!!r.done,created:r.created||Date.now()});n++}
   if(Array.isArray(j.todos))for(const x of j.todos){if(x&&typeof x.id==='string'&&/^\d{4}-\d\d-\d\d$/.test(x.date||'')&&x.text)todos[x.id]={id:x.id,date:x.date,text:String(x.text).slice(0,60),done:!!x.done,doneAt:String(x.doneAt||''),created:+x.created||Date.now()};if(db&&uid)tcol().doc(x.id).set({...todos[x.id]}).catch(()=>{})}
   saveLocal();renderTodos();
   if(j.renew&&typeof j.renew==='object'){for(const k of Object.keys(j.renew))if(mBy[k]&&/^\d{4}-\d\d-\d\d$/.test(j.renew[k]))renew[k]=j.renew[k];renderMembers();putRenew()}
@@ -973,10 +981,13 @@ $('installBtn').addEventListener('click',async()=>{if(!deferredInstall)return;de
 if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)$('installTip').textContent='ホーム画面から開いています。';
 // ---- .ics (alarm 1 day before + 3 hours before for deadlines) ----
 function icsText(it){
+  const rng=it.end&&it.end>it.date;if(rng&&DL.has(it.cat))it={...it,date:it.end,end:''};const R=it.end&&it.end>it.date;
   const e=s=>String(s||'').replace(/\\/g,'\\\\').replace(/[,;]/g,m=>'\\'+m).replace(/\r?\n/g,'\\n');
   const d=it.date.replace(/-/g,''),st=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
-  let when;
-  if(it.time){const t=it.time.replace(':','')+'00';const end=new Date(parse(it.date).getTime());const [h,m]=it.time.split(':').map(Number);end.setHours(h,m+30);
+  let when;const ed=it.end?it.end.replace(/-/g,''):'';
+  if(R&&it.time){when=`DTSTART;TZID=Asia/Tokyo:${d}T${it.time.replace(':','')}00\r\nDTEND;TZID=Asia/Tokyo:${ed}T235900`}
+  else if(R){const n=parse(it.end);n.setDate(n.getDate()+1);when=`DTSTART;VALUE=DATE:${d}\r\nDTEND;VALUE=DATE:${ymd(n).replace(/-/g,'')}`}
+  else if(it.time){const t=it.time.replace(':','')+'00';const end=new Date(parse(it.date).getTime());const [h,m]=it.time.split(':').map(Number);end.setHours(h,m+30);
     when=`DTSTART;TZID=Asia/Tokyo:${d}T${t}\r\nDTEND;TZID=Asia/Tokyo:${ymd(end).replace(/-/g,'')}T${pad(end.getHours())}${pad(end.getMinutes())}00`}
   else{const n=parse(it.date);n.setDate(n.getDate()+1);when=`DTSTART;VALUE=DATE:${d}\r\nDTEND;VALUE=DATE:${ymd(n).replace(/-/g,'')}`}
   const al=(tr,txt)=>`BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:${e(txt)}\r\nTRIGGER:${tr}\r\nEND:VALARM`;
@@ -991,7 +1002,7 @@ async function shareIcs(text,name,title){
   const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);return true;
 }
 $('icsAll').addEventListener('click',async()=>{
-  const t=todayS();const list=Object.values(items).filter(it=>!it.done&&it.date>=t).sort(sortFn);
+  const t=todayS();const list=Object.values(items).filter(it=>!it.done&&endOf(it)>=t).sort(sortFn);
   if(!list.length){$('icsMsg').textContent='これからの予定がまだありません。';return}
   const ev=list.map(it=>{const x=icsText(it);return x.slice(x.indexOf('BEGIN:VEVENT'),x.indexOf('END:VEVENT')+10)});
   const txt=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//arashi-hub//JA','CALSCALE:GREGORIAN','X-WR-CALNAME:嵐ハブ',...ev,'END:VCALENDAR'].join('\r\n');
