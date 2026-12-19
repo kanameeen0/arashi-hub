@@ -1009,7 +1009,7 @@ setInterval(()=>{if(document.visibilityState==='visible')render()},36e5);
 </script>
 <script type="module">
 // Firebase のウェブアプリ設定（Firebaseコンソール → プロジェクトの設定 → マイアプリ）。null のあいだはログイン機能を出さない。
-const FB_CONFIG=null;
+const FB_CONFIG={apiKey:"AIzaSyAJsH2cVmaXUMVcyF68pnqeW1t6hKKbZcY",authDomain:"arashi-hub.firebaseapp.com",projectId:"arashi-hub",storageBucket:"arashi-hub.firebasestorage.app",messagingSenderId:"1083534252737",appId:"1:1083534252737:web:a237fe0e7a71b24da79240"};
 if(FB_CONFIG&&window.hubSync){
   const $=i=>document.getElementById(i),H=window.hubSync;
   $('acct').hidden=false;
