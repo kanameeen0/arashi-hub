@@ -59,6 +59,11 @@ button.next{width:100%;text-align:start;cursor:pointer}
 .mrow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
 .mb{border:2px solid transparent;background:none;border-radius:14px;padding:4px 2px 6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:14px;font-weight:700;min-height:44px}
 .mb svg{width:26px;height:26px;display:block}
+.mb .ic{width:30px;height:30px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px var(--c);display:block;margin:-2px 0}
+.mcard .ic{width:76px;height:76px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 3px var(--c);aspect-ratio:auto}
+.icbtns{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;margin-top:6px}.icbtns .btn{min-height:32px;font-size:12px;padding:2px 8px;white-space:nowrap}
+.gic{width:44px;height:44px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px var(--c);flex:none}
+.scope .sic{width:18px;height:18px;border-radius:50%;object-fit:cover;vertical-align:-4px;margin-right:4px}
 .mb{padding:8px 2px}
 .mb[aria-pressed=true]{border-color:var(--c,var(--ink));background:var(--soft)}
 .mb[aria-pressed=true] span{text-decoration:underline;text-decoration-thickness:3px;text-decoration-color:var(--c,var(--ink));text-underline-offset:4px}
@@ -504,7 +509,7 @@ const heart=k=>k==='all'?`<svg viewBox="0 0 24 24" aria-hidden="true">${MINI.map
 
 // ---- state (keys kept from earlier versions) ----
 const LS='arashiHub.v1';
-let items={}, renew={}, todos={}, groups=[], db=null, uid=null;
+let items={}, renew={}, todos={}, groups=[], icons={}, db=null, uid=null;
 let scope='all', filterM='all', filterCat='all', showPast=false, selDay=todayS(), editId=null, view='list';
 let calM=new Date(); calM.setDate(1);
 let oshi='';
@@ -512,8 +517,8 @@ const ROOM_ON=false; // 推しの部屋を戻すときは true
 try{const v=localStorage.getItem('arashiHub.view');if(['list','cal','mem','set'].concat(ROOM_ON?['room']:[]).includes(v))view=v}catch(e){}
 try{const v=localStorage.getItem('arashiHub.scope');if(['all','arashi','mine'].includes(v)||/^g:/.test(v||''))scope=v}catch(e){}
 try{oshi=localStorage.getItem('arashiHub.oshi')||'';if(mBy[oshi])filterM=oshi}catch(e){}
-const load=()=>{try{const j=JSON.parse(localStorage.getItem(LS)||'{}');items=j.items||{};renew=j.renew||{};todos=j.todos||{};groups=Array.isArray(j.groups)?j.groups:[]}catch(e){}};
-const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify({items,renew,todos,groups}))}catch(e){}};
+const load=()=>{try{const j=JSON.parse(localStorage.getItem(LS)||'{}');items=j.items||{};renew=j.renew||{};todos=j.todos||{};groups=Array.isArray(j.groups)?j.groups:[];icons=j.icons&&typeof j.icons==='object'?j.icons:{}}catch(e){}};
+const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify({items,renew,todos,groups,icons}))}catch(e){}};
 const col=()=>db.collection('users/'+uid+'/items');
 const setDoc=()=>db.doc('users/'+uid+'/meta/renew');
 const tcol=()=>db.collection('users/'+uid+'/todos');
@@ -584,10 +589,10 @@ function renderNext(){
 function renderFilters(){
   if(scopeG()&&!gBy(scopeG()))scope='all';
   const sc=[['all','すべて'],['arashi','嵐']].concat(groups.map(g=>['g:'+g.id,g.n])).concat([['mine','わたし']]);
-  document.querySelectorAll('.modes.scope').forEach(el=>{el.innerHTML=sc.map(([k,n])=>`<button type="button" data-scope="${esc(k)}" aria-pressed="${k===scope}">${esc(n)}</button>`).join('')});
+  document.querySelectorAll('.modes.scope').forEach(el=>{el.innerHTML=sc.map(([k,n])=>`<button type="button" data-scope="${esc(k)}" aria-pressed="${k===scope}">${icons[k]?`<img class="sic" src="${icons[k]}" alt="">`:''}${esc(n)}</button>`).join('')});
   document.querySelector('#v-list .mf').hidden=!heartsOn();$('memSel').hidden=!heartsOn();
   const opts=[['all','全員','var(--all)']].concat(M.map(m=>[m.k,m.s,m.c]));
-  $('mrow').innerHTML=opts.map(([k,n,c])=>`<button class="mb" style="--c:${c}" data-m="${k}" aria-pressed="${filterM===k}">${heart(k)}<span>${esc(n)}</span></button>`).join('');
+  $('mrow').innerHTML=opts.map(([k,n,c])=>`<button class="mb" style="--c:${c}" data-m="${k}" aria-pressed="${filterM===k}">${icons[k]?`<img class="ic" src="${icons[k]}" alt="">`:heart(k)}<span>${esc(n)}</span></button>`).join('');
   const catOpts='<option value="all">すべての種類</option>'+GROUPS.filter(g=>scope==='all'||(scope==='mine')===(g[0]==='me')).map(([k,n])=>`<option value="${k}">${esc(n)}</option>`).join('');
   if(filterCat!=='all'&&scope!=='all'&&(scope==='mine')!==(filterCat==='me'))filterCat='all';
   for(const id of ['catSel','catSel2']){$(id).innerHTML=catOpts;$(id).value=filterCat;$(id).hidden=scope==='mine'}
@@ -627,12 +632,13 @@ function renewText(k){
 }
 function renderMembers(){
   $('mgrid').innerHTML=M.map(m=>{const [rt,rc]=renewText(m.k);return `<article class="card mcard" style="--c:${m.c}">
-    <img src="${doll(m.k)}" alt="">
+    <div>${icons[m.k]?`<img class="ic" src="${icons[m.k]}" alt="">`:`<img src="${doll(m.k)}" alt="">`}
+      <div class="icbtns"><label class="btn filebtn" aria-label="${esc(m.s)}のアイコンを変える">変更<input type="file" accept="image/*" data-icon="${m.k}"></label>${icons[m.k]?`<button class="btn" type="button" data-icreset="${m.k}">戻す</button>`:''}</div></div>
     <div><h3>${esc(m.n)}</h3><div class="fc">${esc(m.fc)}</div>
     <div class="links">${m.links.map(([t,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)} ↗</a>`).join('')}</div>
     <label class="renew">会員更新日<input type="date" id="renew-${m.k}" data-k="${m.k}" value="${esc(renew[m.k]||'')}"><span id="renewCd-${m.k}" class="${rc}">${rt}</span></label></div>
   </article>`}).join('')+`<article class="card mcard" style="--c:var(--sub);grid-template-columns:1fr"><div><h3>嵐</h3><div class="fc">グループの公式アカウント</div><div class="links"><a href="https://x.com/arashi5official" target="_blank" rel="noopener">嵐 公式X ↗</a></div></div></article>`;
-  $('asideDolls').innerHTML=M.map(m=>`<img src="${doll(m.k)}" alt="${esc(m.s)}">`).join('');
+  $('asideDolls').innerHTML=M.map(m=>`<img src="${icons[m.k]||doll(m.k)}" alt="${esc(m.s)}"${icons[m.k]?' style="border-radius:50%;aspect-ratio:1;object-fit:cover"':''}>`).join('');
 }
 const TITLES={list:'予定',cal:'カレンダー',mem:'メンバー',set:'設定',room:'推しの部屋'};
 function show(v){
@@ -977,6 +983,7 @@ function attachSync(d,id,label,note){
     },()=>{$('storeStatus').textContent='クラウドに接続できませんでした。この端末に保存しています。'}));
   unsubs.push(setDoc().onSnapshot(s=>{if(s.metadata&&s.metadata.fromCache)return;if(s.exists){renew={...s.data()};saveLocal();renderMembers()}else if(Object.keys(renew).length)setDoc().set({...renew}).catch(()=>{})},()=>{}));
   unsubs.push(gdoc().onSnapshot(s=>{if(s.metadata&&s.metadata.fromCache)return;if(s.exists&&Array.isArray(s.data().list)){groups=s.data().list;saveLocal();render();renderGroups()}else if(groups.length)gdoc().set({list:groups}).catch(()=>{})},()=>{}));
+  unsubs.push(icdoc().onSnapshot(s=>{if(s.metadata&&s.metadata.fromCache)return;if(s.exists&&s.data().map&&typeof s.data().map==='object'){icons=s.data().map;saveLocal();renderMembers();renderGroups();render()}else if(Object.keys(icons).length)icdoc().set({map:icons}).catch(()=>{})},()=>{}));
   unsubs.push(tcol().onSnapshot(snap=>{
       if(snap.metadata&&snap.metadata.fromCache&&firstT)return;
       const remote={};snap.docs.forEach(s=>{const v=s.data();if(v&&v.id)remote[v.id]={...v}});
@@ -986,7 +993,7 @@ function attachSync(d,id,label,note){
 }
 function detachSync(clear){
   unsubs.forEach(f=>{try{f()}catch(e){}});unsubs=[];db=null;uid=null;if(clear){try{localStorage.removeItem('arashiHub.syncedUid')}catch(e){}}
-  if(clear){items={};todos={};renew={};groups=[];renderGroups();saveLocal();render();renderMembers()}
+  if(clear){items={};todos={};renew={};groups=[];icons={};renderGroups();saveLocal();render();renderMembers()}
   $('storeStatus').textContent='この端末に保存中';$('storeNote').textContent='ログインすると、スマホでもPCでも同じ予定が見られます。';
 }
 const GCOL=['#e0679b','#2fa3a8','#e58a2b','#6a6fd8','#7aa83a','#c24f8f'];
@@ -994,6 +1001,7 @@ let gTimer;function saveGroups(){saveLocal();render();if(db&&uid){clearTimeout(g
 const gdoc=()=>db.doc('users/'+uid+'/meta/groups');
 function renderGroups(){
   $('gList').innerHTML=groups.map(g=>`<div class="gitem" style="--c:${esc(g.c)}" data-gid="${esc(g.id)}">
+    <div class="r">${icons['g:'+g.id]?`<img class="gic" src="${icons['g:'+g.id]}" alt="">`:''}<label class="btn filebtn" style="flex:none">アイコン<input type="file" accept="image/*" data-icon="g:${esc(g.id)}"></label>${icons['g:'+g.id]?`<button class="btn" type="button" data-icreset="g:${esc(g.id)}">外す</button>`:''}</div>
     <div class="r"><input type="color" value="${esc(g.c)}" data-gf="c" aria-label="グループの色"><input type="text" value="${esc(g.n)}" data-gf="n" maxlength="20" placeholder="グループ名" aria-label="グループ名"></div>
     <label>メンバー（「、」で区切る・任意）<input type="text" value="${esc((g.m||[]).join('、'))}" data-gf="m" maxlength="200" placeholder="例：Aさん、Bさん"></label>
     <div class="r"><button class="btn danger" type="button" data-gdel="${esc(g.id)}">このグループを消す</button></div></div>`).join('')||'<p class="status">まだ登録していません。</p>';
@@ -1005,6 +1013,19 @@ $('gList').addEventListener('change',e=>{const f=e.target.dataset.gf;if(!f)retur
 $('gList').addEventListener('click',e=>{const b=e.target.closest('[data-gdel]');if(!b)return;
   if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='もう一度押すと消す（予定は残ります）';return}
   groups=groups.filter(g=>g.id!==b.dataset.gdel);saveGroups();renderGroups()});
+let icTimer;function saveIcons(){saveLocal();renderMembers();renderGroups();render();if(db&&uid){clearTimeout(icTimer);icTimer=setTimeout(()=>icdoc().set({map:icons}).catch(()=>{}),500)}}
+const icdoc=()=>db.doc('users/'+uid+'/meta/icons');
+async function toIcon(file){
+  const url=URL.createObjectURL(file);
+  try{const im=new Image();await new Promise((r,j)=>{im.onload=r;im.onerror=j;im.src=url});
+    const S=160,c=document.createElement('canvas');c.width=c.height=S;const k=Math.min(im.width,im.height);
+    c.getContext('2d').drawImage(im,(im.width-k)/2,(im.height-k)/2,k,k,0,0,S,S);
+    let d=c.toDataURL('image/webp',.85);if(!d.startsWith('data:image/webp'))d=c.toDataURL('image/jpeg',.85);return d}
+  finally{URL.revokeObjectURL(url)}
+}
+document.addEventListener('change',async e=>{const k=e.target.dataset&&e.target.dataset.icon;if(!k||!e.target.files[0])return;
+  try{icons[k]=await toIcon(e.target.files[0]);saveIcons();toast('アイコンを変えました')}catch(x){toast('この画像は読み込めませんでした')}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-icreset]');if(!b)return;delete icons[b.dataset.icreset];saveIcons()});
 window.hubSync={attach:attachSync,detach:detachSync,toast,hasLocal:()=>Object.keys(items).length+Object.keys(todos).length};
 (async()=>{
   try{
