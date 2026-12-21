@@ -59,6 +59,14 @@ button.next{width:100%;text-align:start;cursor:pointer}
 .mrow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
 .mb{border:2px solid transparent;background:none;border-radius:14px;padding:4px 2px 6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:14px;font-weight:700;min-height:44px}
 .mb svg{width:26px;height:26px;display:block}
+.icgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:8px;margin-top:10px}
+.icopt{height:56px;border:2px solid var(--line);border-radius:14px;background:var(--card);font-size:28px;display:grid;place-items:center;cursor:pointer;padding:2px;font-weight:700;font-size:13px}
+.icopt{font-size:28px}.icopt svg{width:30px;height:30px}.icopt img{height:48px;image-rendering:pixelated}
+.icopt[aria-pressed=true]{border-color:var(--ink)}
+.icdlg .hd2{display:flex;justify-content:space-between;align-items:center;gap:8px}.icdlg h2{margin:0;font-size:18px}
+.emo{display:grid;place-items:center;border-radius:50%;background:color-mix(in srgb,var(--c) 22%,var(--card));line-height:1}
+.mb .emo{font-size:18px}.mcard .emo{font-size:44px}.gic.emo{font-size:24px}.scope .sic.emo{display:inline-grid;font-size:12px}
+.pxi{object-fit:contain!important;image-rendering:pixelated;background:color-mix(in srgb,var(--c) 18%,var(--card))}
 .mb .ic{width:30px;height:30px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px var(--c);display:block;margin:-2px 0}
 .mcard .ic{width:76px;height:76px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 3px var(--c);aspect-ratio:auto}
 .icbtns{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;margin-top:6px}.icbtns .btn{min-height:32px;font-size:12px;padding:2px 8px;white-space:nowrap}
@@ -474,6 +482,8 @@ form{display:grid;gap:12px}
     </div>
   </div>
 </div>
+<div class="scrim icdlg" id="icDlg" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="icT"><div class="hd2"><h2 id="icT">アイコン</h2><button class="btn" type="button" id="icClose">閉じる</button></div>
+  <p class="status">アプリに用意したアイコンから選べます（本人の写真は使えないようにしています）。</p><div class="icgrid" id="icGrid"></div></div></div>
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script>
@@ -505,6 +515,9 @@ const $=i=>document.getElementById(i);
 const doll=k=>`px/${k}.png`;
 const HP='M12 20.6c-.35 0-.7-.12-.98-.35C6.7 16.8 2.6 13.5 2.6 9.1 2.6 6.2 4.8 4 7.5 4c1.9 0 3.5 1 4.5 2.5C13 5 14.6 4 16.5 4c2.7 0 4.9 2.2 4.9 5.1 0 4.4-4.1 7.7-8.42 11.15-.28.23-.63.35-.98.35z';
 const MINI=[['ohno',12,5.2],['sakurai',18.6,10],['aiba',16.1,17.8],['nino',7.9,17.8],['mj',5.4,10]];
+const EMO=['🎤','⭐','🌙','☀️','🌈','🌸','🍓','🍒','🍀','🎀','💎','👑','⚡','🔥','🎸','🎧','🐰','🐻','🐱','🐶','🦊','🐧','🐬','🦄','💙','❤️','💚','💛','💜','🩷','🤍','🧡'];
+const icOf=k=>{const v=icons[k];if(typeof v!=='string')return '';if(v.startsWith('e:')&&EMO.includes(v.slice(2)))return v;if(/^px:(ohno|sakurai|aiba|nino|mj)$/.test(v))return v;return ''};
+const icHTML=(k,cls)=>{const v=icOf(k);if(!v)return '';if(v.startsWith('e:'))return `<span class="${cls} emo" aria-hidden="true">${v.slice(2)}</span>`;return `<img class="${cls} pxi" src="${doll(v.slice(3))}" alt="">`};
 const heart=k=>k==='all'?`<svg viewBox="0 0 24 24" aria-hidden="true">${MINI.map(([m,x,y])=>`<path d="${HP}" fill="${mBy[m].c}" transform="translate(${x-4.6} ${y-4.4}) scale(.38)"/>`).join('')}</svg>`:`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HP}" fill="${mBy[k].c}"/></svg>`;
 
 // ---- state (keys kept from earlier versions) ----
@@ -517,7 +530,7 @@ const ROOM_ON=false; // 推しの部屋を戻すときは true
 try{const v=localStorage.getItem('arashiHub.view');if(['list','cal','mem','set'].concat(ROOM_ON?['room']:[]).includes(v))view=v}catch(e){}
 try{const v=localStorage.getItem('arashiHub.scope');if(['all','arashi','mine'].includes(v)||/^g:/.test(v||''))scope=v}catch(e){}
 try{oshi=localStorage.getItem('arashiHub.oshi')||'';if(mBy[oshi])filterM=oshi}catch(e){}
-const load=()=>{try{const j=JSON.parse(localStorage.getItem(LS)||'{}');items=j.items||{};renew=j.renew||{};todos=j.todos||{};groups=Array.isArray(j.groups)?j.groups:[];icons=j.icons&&typeof j.icons==='object'?j.icons:{}}catch(e){}};
+const load=()=>{try{const j=JSON.parse(localStorage.getItem(LS)||'{}');items=j.items||{};renew=j.renew||{};todos=j.todos||{};groups=Array.isArray(j.groups)?j.groups:[];icons=j.icons&&typeof j.icons==='object'?Object.fromEntries(Object.entries(j.icons).filter(([k,v])=>typeof v==='string'&&!v.startsWith('data:'))):{}}catch(e){}};
 const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify({items,renew,todos,groups,icons}))}catch(e){}};
 const col=()=>db.collection('users/'+uid+'/items');
 const setDoc=()=>db.doc('users/'+uid+'/meta/renew');
@@ -589,10 +602,10 @@ function renderNext(){
 function renderFilters(){
   if(scopeG()&&!gBy(scopeG()))scope='all';
   const sc=[['all','すべて'],['arashi','嵐']].concat(groups.map(g=>['g:'+g.id,g.n])).concat([['mine','わたし']]);
-  document.querySelectorAll('.modes.scope').forEach(el=>{el.innerHTML=sc.map(([k,n])=>`<button type="button" data-scope="${esc(k)}" aria-pressed="${k===scope}">${icons[k]?`<img class="sic" src="${icons[k]}" alt="">`:''}${esc(n)}</button>`).join('')});
+  document.querySelectorAll('.modes.scope').forEach(el=>{el.innerHTML=sc.map(([k,n])=>`<button type="button" data-scope="${esc(k)}" aria-pressed="${k===scope}">${icHTML(k,'sic')}${esc(n)}</button>`).join('')});
   document.querySelector('#v-list .mf').hidden=!heartsOn();$('memSel').hidden=!heartsOn();
   const opts=[['all','全員','var(--all)']].concat(M.map(m=>[m.k,m.s,m.c]));
-  $('mrow').innerHTML=opts.map(([k,n,c])=>`<button class="mb" style="--c:${c}" data-m="${k}" aria-pressed="${filterM===k}">${icons[k]?`<img class="ic" src="${icons[k]}" alt="">`:heart(k)}<span>${esc(n)}</span></button>`).join('');
+  $('mrow').innerHTML=opts.map(([k,n,c])=>`<button class="mb" style="--c:${c}" data-m="${k}" aria-pressed="${filterM===k}">${icHTML(k,'ic')||heart(k)}<span>${esc(n)}</span></button>`).join('');
   const catOpts='<option value="all">すべての種類</option>'+GROUPS.filter(g=>scope==='all'||(scope==='mine')===(g[0]==='me')).map(([k,n])=>`<option value="${k}">${esc(n)}</option>`).join('');
   if(filterCat!=='all'&&scope!=='all'&&(scope==='mine')!==(filterCat==='me'))filterCat='all';
   for(const id of ['catSel','catSel2']){$(id).innerHTML=catOpts;$(id).value=filterCat;$(id).hidden=scope==='mine'}
@@ -632,13 +645,13 @@ function renewText(k){
 }
 function renderMembers(){
   $('mgrid').innerHTML=M.map(m=>{const [rt,rc]=renewText(m.k);return `<article class="card mcard" style="--c:${m.c}">
-    <div>${icons[m.k]?`<img class="ic" src="${icons[m.k]}" alt="">`:`<img src="${doll(m.k)}" alt="">`}
-      <div class="icbtns"><label class="btn filebtn" aria-label="${esc(m.s)}のアイコンを変える">変更<input type="file" accept="image/*" data-icon="${m.k}"></label>${icons[m.k]?`<button class="btn" type="button" data-icreset="${m.k}">戻す</button>`:''}</div></div>
+    <div>${icOf(m.k)&&icOf(m.k)!=='px:'+m.k?icHTML(m.k,'ic'):`<img src="${doll(m.k)}" alt="">`}
+      <div class="icbtns"><button class="btn" type="button" data-icon="${m.k}" aria-label="${esc(m.s)}のアイコンを変える">変更</button>${icOf(m.k)?`<button class="btn" type="button" data-icreset="${m.k}">戻す</button>`:''}</div></div>
     <div><h3>${esc(m.n)}</h3><div class="fc">${esc(m.fc)}</div>
     <div class="links">${m.links.map(([t,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)} ↗</a>`).join('')}</div>
     <label class="renew">会員更新日<input type="date" id="renew-${m.k}" data-k="${m.k}" value="${esc(renew[m.k]||'')}"><span id="renewCd-${m.k}" class="${rc}">${rt}</span></label></div>
   </article>`}).join('')+`<article class="card mcard" style="--c:var(--sub);grid-template-columns:1fr"><div><h3>嵐</h3><div class="fc">グループの公式アカウント</div><div class="links"><a href="https://x.com/arashi5official" target="_blank" rel="noopener">嵐 公式X ↗</a></div></div></article>`;
-  $('asideDolls').innerHTML=M.map(m=>`<img src="${icons[m.k]||doll(m.k)}" alt="${esc(m.s)}"${icons[m.k]?' style="border-radius:50%;aspect-ratio:1;object-fit:cover"':''}>`).join('');
+  $('asideDolls').innerHTML=M.map(m=>`<img src="${doll(m.k)}" alt="${esc(m.s)}">`).join('');
 }
 const TITLES={list:'予定',cal:'カレンダー',mem:'メンバー',set:'設定',room:'推しの部屋'};
 function show(v){
@@ -983,7 +996,7 @@ function attachSync(d,id,label,note){
     },()=>{$('storeStatus').textContent='クラウドに接続できませんでした。この端末に保存しています。'}));
   unsubs.push(setDoc().onSnapshot(s=>{if(s.metadata&&s.metadata.fromCache)return;if(s.exists){renew={...s.data()};saveLocal();renderMembers()}else if(Object.keys(renew).length)setDoc().set({...renew}).catch(()=>{})},()=>{}));
   unsubs.push(gdoc().onSnapshot(s=>{if(s.metadata&&s.metadata.fromCache)return;if(s.exists&&Array.isArray(s.data().list)){groups=s.data().list;saveLocal();render();renderGroups()}else if(groups.length)gdoc().set({list:groups}).catch(()=>{})},()=>{}));
-  unsubs.push(icdoc().onSnapshot(s=>{if(s.metadata&&s.metadata.fromCache)return;if(s.exists&&s.data().map&&typeof s.data().map==='object'){icons=s.data().map;saveLocal();renderMembers();renderGroups();render()}else if(Object.keys(icons).length)icdoc().set({map:icons}).catch(()=>{})},()=>{}));
+  unsubs.push(icdoc().onSnapshot(s=>{if(s.metadata&&s.metadata.fromCache)return;if(s.exists&&s.data().map&&typeof s.data().map==='object'){icons=Object.fromEntries(Object.entries(s.data().map).filter(([k,v])=>typeof v==='string'&&!v.startsWith('data:')));saveLocal();renderMembers();renderGroups();render()}else if(Object.keys(icons).length)icdoc().set({map:icons}).catch(()=>{})},()=>{}));
   unsubs.push(tcol().onSnapshot(snap=>{
       if(snap.metadata&&snap.metadata.fromCache&&firstT)return;
       const remote={};snap.docs.forEach(s=>{const v=s.data();if(v&&v.id)remote[v.id]={...v}});
@@ -1001,7 +1014,7 @@ let gTimer;function saveGroups(){saveLocal();render();if(db&&uid){clearTimeout(g
 const gdoc=()=>db.doc('users/'+uid+'/meta/groups');
 function renderGroups(){
   $('gList').innerHTML=groups.map(g=>`<div class="gitem" style="--c:${esc(g.c)}" data-gid="${esc(g.id)}">
-    <div class="r">${icons['g:'+g.id]?`<img class="gic" src="${icons['g:'+g.id]}" alt="">`:''}<label class="btn filebtn" style="flex:none">アイコン<input type="file" accept="image/*" data-icon="g:${esc(g.id)}"></label>${icons['g:'+g.id]?`<button class="btn" type="button" data-icreset="g:${esc(g.id)}">外す</button>`:''}</div>
+    <div class="r">${icHTML('g:'+g.id,'gic')}<button class="btn" type="button" data-icon="g:${esc(g.id)}" style="flex:none">アイコンを選ぶ</button>${icOf('g:'+g.id)?`<button class="btn" type="button" data-icreset="g:${esc(g.id)}">外す</button>`:''}</div>
     <div class="r"><input type="color" value="${esc(g.c)}" data-gf="c" aria-label="グループの色"><input type="text" value="${esc(g.n)}" data-gf="n" maxlength="20" placeholder="グループ名" aria-label="グループ名"></div>
     <label>メンバー（「、」で区切る・任意）<input type="text" value="${esc((g.m||[]).join('、'))}" data-gf="m" maxlength="200" placeholder="例：Aさん、Bさん"></label>
     <div class="r"><button class="btn danger" type="button" data-gdel="${esc(g.id)}">このグループを消す</button></div></div>`).join('')||'<p class="status">まだ登録していません。</p>';
@@ -1015,16 +1028,14 @@ $('gList').addEventListener('click',e=>{const b=e.target.closest('[data-gdel]');
   groups=groups.filter(g=>g.id!==b.dataset.gdel);saveGroups();renderGroups()});
 let icTimer;function saveIcons(){saveLocal();renderMembers();renderGroups();render();if(db&&uid){clearTimeout(icTimer);icTimer=setTimeout(()=>icdoc().set({map:icons}).catch(()=>{}),500)}}
 const icdoc=()=>db.doc('users/'+uid+'/meta/icons');
-async function toIcon(file){
-  const url=URL.createObjectURL(file);
-  try{const im=new Image();await new Promise((r,j)=>{im.onload=r;im.onerror=j;im.src=url});
-    const S=160,c=document.createElement('canvas');c.width=c.height=S;const k=Math.min(im.width,im.height);
-    c.getContext('2d').drawImage(im,(im.width-k)/2,(im.height-k)/2,k,k,0,0,S,S);
-    let d=c.toDataURL('image/webp',.85);if(!d.startsWith('data:image/webp'))d=c.toDataURL('image/jpeg',.85);return d}
-  finally{URL.revokeObjectURL(url)}
+function openIcon(k){
+  const isM=!!mBy[k];const opts=['h'].concat(isM?M.map(m=>'px:'+m.k):[]).concat(EMO.map(e=>'e:'+e));
+  $('icGrid').innerHTML=opts.map(v=>`<button type="button" class="icopt" data-icv="${esc(v)}" aria-pressed="${(icOf(k)||'h')===v}">${v==='h'?(isM?heart(k):'なし'):v.startsWith('px:')?`<img src="${doll(v.slice(3))}" alt="">`:v.slice(2)}</button>`).join('');
+  $('icDlg').dataset.k=k;$('icT').textContent=(isM?mBy[k].s:(gBy(k.slice(2))?.n||''))+' のアイコン';$('icDlg').hidden=false;
 }
-document.addEventListener('change',async e=>{const k=e.target.dataset&&e.target.dataset.icon;if(!k||!e.target.files[0])return;
-  try{icons[k]=await toIcon(e.target.files[0]);saveIcons();toast('アイコンを変えました')}catch(x){toast('この画像は読み込めませんでした')}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-icon]');if(b){openIcon(b.dataset.icon);return}
+  const o=e.target.closest('[data-icv]');if(o){const k=$('icDlg').dataset.k,v=o.dataset.icv;if(v==='h')delete icons[k];else icons[k]=v;$('icDlg').hidden=true;saveIcons();return}
+  if(e.target.id==='icDlg'||e.target.closest('#icClose'))$('icDlg').hidden=true});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-icreset]');if(!b)return;delete icons[b.dataset.icreset];saveIcons()});
 window.hubSync={attach:attachSync,detach:detachSync,toast,hasLocal:()=>Object.keys(items).length+Object.keys(todos).length};
 (async()=>{
