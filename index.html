@@ -59,6 +59,10 @@ button.next{width:100%;text-align:start;cursor:pointer}
 .mrow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
 .mb{border:2px solid transparent;background:none;border-radius:14px;padding:4px 2px 6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:14px;font-weight:700;min-height:44px}
 .mb svg{width:26px;height:26px;display:block}
+.icup{border-top:1px solid var(--line);margin-top:14px;padding-top:12px;display:grid;gap:8px}.icup h3{margin:0;font-size:15px}
+.icprow{display:flex;gap:14px;align-items:center}.icprow canvas{width:96px;height:96px;border-radius:50%;image-rendering:pixelated;box-shadow:0 0 0 3px var(--line)}.icprow label{flex:1}.icprow input:not([type]){flex:1;min-width:0}.icprow .btn{white-space:nowrap;flex:none}
+.fm{white-space:nowrap;letter-spacing:-.12em;overflow:hidden}.mb .fm{font-size:12px}.mcard .fm{font-size:30px}.gic.fm{font-size:17px}.scope .sic.fm{width:auto;padding:0 3px;border-radius:9px;font-size:11px}
+.upi{object-fit:cover;image-rendering:pixelated}
 .icgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:8px;margin-top:10px}
 .icopt{height:56px;border:2px solid var(--line);border-radius:14px;background:var(--card);font-size:28px;display:grid;place-items:center;cursor:pointer;padding:2px;font-weight:700;font-size:13px}
 .icopt{font-size:28px}.icopt svg{width:30px;height:30px}.icopt img{height:48px;image-rendering:pixelated}
@@ -483,7 +487,17 @@ form{display:grid;gap:12px}
   </div>
 </div>
 <div class="scrim icdlg" id="icDlg" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="icT"><div class="hd2"><h2 id="icT">アイコン</h2><button class="btn" type="button" id="icClose">閉じる</button></div>
-  <p class="status">アプリに用意したアイコンから選べます（本人の写真は使えないようにしています）。</p><div class="icgrid" id="icGrid"></div></div></div>
+  <div class="icgrid" id="icGrid"></div>
+  <div class="icup"><h3>ファンマを入れる</h3>
+    <p class="status">SNSで使っているファンマの絵文字を、そのまま入れられます（2つまで並べてもOK）。</p>
+    <div class="icprow"><input id="icFm" maxlength="12" placeholder="例：💙🐟" aria-label="ファンマ"><button class="btn pri" type="button" id="icFmUse">これにする</button></div></div>
+  <div class="icup"><h3>画像から作る</h3>
+    <p class="status">選んだ画像は、写真そのままにならないよう、自動でドット絵風に変換してから保存します。</p>
+    <label class="btn filebtn" style="justify-self:start">画像を選ぶ<input type="file" id="icFile" accept="image/*"></label>
+    <div id="icPrev" hidden><div class="icprow"><canvas id="icCv" width="96" height="96" aria-label="変換後のアイコン"></canvas>
+      <label>粗さ<input type="range" id="icGrain" min="12" max="32" step="4" value="20"></label></div>
+      <label class="chk"><input type="checkbox" id="icOk">本人の写真や公式の画像そのものではありません</label>
+      <button class="btn pri" type="button" id="icUse" disabled>このアイコンにする</button></div></div></div></div>
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script>
@@ -516,8 +530,8 @@ const doll=k=>`px/${k}.png`;
 const HP='M12 20.6c-.35 0-.7-.12-.98-.35C6.7 16.8 2.6 13.5 2.6 9.1 2.6 6.2 4.8 4 7.5 4c1.9 0 3.5 1 4.5 2.5C13 5 14.6 4 16.5 4c2.7 0 4.9 2.2 4.9 5.1 0 4.4-4.1 7.7-8.42 11.15-.28.23-.63.35-.98.35z';
 const MINI=[['ohno',12,5.2],['sakurai',18.6,10],['aiba',16.1,17.8],['nino',7.9,17.8],['mj',5.4,10]];
 const EMO=['🎤','⭐','🌙','☀️','🌈','🌸','🍓','🍒','🍀','🎀','💎','👑','⚡','🔥','🎸','🎧','🐰','🐻','🐱','🐶','🦊','🐧','🐬','🦄','💙','❤️','💚','💛','💜','🩷','🤍','🧡'];
-const icOf=k=>{const v=icons[k];if(typeof v!=='string')return '';if(v.startsWith('e:')&&EMO.includes(v.slice(2)))return v;if(/^px:(ohno|sakurai|aiba|nino|mj)$/.test(v))return v;return ''};
-const icHTML=(k,cls)=>{const v=icOf(k);if(!v)return '';if(v.startsWith('e:'))return `<span class="${cls} emo" aria-hidden="true">${v.slice(2)}</span>`;return `<img class="${cls} pxi" src="${doll(v.slice(3))}" alt="">`};
+const icOf=k=>{const v=icons[k];if(typeof v!=='string')return '';if(v.startsWith('e:')&&EMO.includes(v.slice(2)))return v;if(/^px:(ohno|sakurai|aiba|nino|mj)$/.test(v))return v;if(v.startsWith('f:')&&v.length>2&&v.length<=14)return v;if(/^u:data:image\/(png|webp);base64,[A-Za-z0-9+/=]+$/.test(v)&&v.length<40000)return v;return ''};
+const icHTML=(k,cls)=>{const v=icOf(k);if(!v)return '';if(v.startsWith('e:'))return `<span class="${cls} emo" aria-hidden="true">${v.slice(2)}</span>`;if(v.startsWith('f:'))return `<span class="${cls} emo fm" aria-hidden="true">${esc(v.slice(2))}</span>`;if(v.startsWith('u:'))return `<img class="${cls} upi" src="${v.slice(2)}" alt="">`;return `<img class="${cls} pxi" src="${doll(v.slice(3))}" alt="">`};
 const heart=k=>k==='all'?`<svg viewBox="0 0 24 24" aria-hidden="true">${MINI.map(([m,x,y])=>`<path d="${HP}" fill="${mBy[m].c}" transform="translate(${x-4.6} ${y-4.4}) scale(.38)"/>`).join('')}</svg>`:`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HP}" fill="${mBy[k].c}"/></svg>`;
 
 // ---- state (keys kept from earlier versions) ----
@@ -1031,11 +1045,27 @@ const icdoc=()=>db.doc('users/'+uid+'/meta/icons');
 function openIcon(k){
   const isM=!!mBy[k];const opts=['h'].concat(isM?M.map(m=>'px:'+m.k):[]).concat(EMO.map(e=>'e:'+e));
   $('icGrid').innerHTML=opts.map(v=>`<button type="button" class="icopt" data-icv="${esc(v)}" aria-pressed="${(icOf(k)||'h')===v}">${v==='h'?(isM?heart(k):'なし'):v.startsWith('px:')?`<img src="${doll(v.slice(3))}" alt="">`:v.slice(2)}</button>`).join('');
-  $('icDlg').dataset.k=k;$('icT').textContent=(isM?mBy[k].s:(gBy(k.slice(2))?.n||''))+' のアイコン';$('icDlg').hidden=false;
+  $('icDlg').dataset.k=k;icSrc=null;$('icFm').value=icOf(k).startsWith('f:')?icOf(k).slice(2):'';$('icPrev').hidden=true;$('icT').textContent=(isM?mBy[k].s:(gBy(k.slice(2))?.n||''))+' のアイコン';$('icDlg').hidden=false;
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-icon]');if(b){openIcon(b.dataset.icon);return}
   const o=e.target.closest('[data-icv]');if(o){const k=$('icDlg').dataset.k,v=o.dataset.icv;if(v==='h')delete icons[k];else icons[k]=v;$('icDlg').hidden=true;saveIcons();return}
   if(e.target.id==='icDlg'||e.target.closest('#icClose'))$('icDlg').hidden=true});
+let icSrc=null;
+function pixelate(){
+  if(!icSrc)return;const n=+$('icGrain').value,t=document.createElement('canvas');t.width=t.height=n;const x=t.getContext('2d');
+  const k=Math.min(icSrc.width,icSrc.height);x.imageSmoothingQuality='high';x.drawImage(icSrc,(icSrc.width-k)/2,(icSrc.height-k)/2,k,k,0,0,n,n);
+  const d=x.getImageData(0,0,n,n),a=d.data,L=5,q=v=>Math.round(Math.round(v/255*(L-1))*255/(L-1));
+  for(let i=0;i<a.length;i+=4){a[i]=q(a[i]);a[i+1]=q(a[i+1]);a[i+2]=q(a[i+2]);a[i+3]=255}x.putImageData(d,0,0);
+  const c=$('icCv'),y=c.getContext('2d');y.imageSmoothingEnabled=false;y.clearRect(0,0,96,96);y.drawImage(t,0,0,96,96);
+}
+$('icFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const url=URL.createObjectURL(f);
+  try{const im=new Image();await new Promise((r,j)=>{im.onload=r;im.onerror=j;im.src=url});icSrc=im;$('icPrev').hidden=false;$('icOk').checked=false;$('icUse').disabled=true;pixelate()}
+  catch(x){toast('この画像は読み込めませんでした')}finally{setTimeout(()=>URL.revokeObjectURL(url),1000);e.target.value=''}});
+$('icGrain').addEventListener('input',pixelate);
+$('icOk').addEventListener('change',e=>{$('icUse').disabled=!e.target.checked});
+$('icFmUse').addEventListener('click',()=>{const k=$('icDlg').dataset.k;const v=[...new Intl.Segmenter('ja',{granularity:'grapheme'}).segment($('icFm').value.trim())].map(x=>x.segment).slice(0,2).join('');
+  if(!v){toast('ファンマを入れてください');return}icons[k]='f:'+v;$('icDlg').hidden=true;saveIcons();toast('ファンマを設定しました')});
+$('icUse').addEventListener('click',()=>{const k=$('icDlg').dataset.k;if(!k||!$('icOk').checked)return;icons[k]='u:'+$('icCv').toDataURL('image/png');$('icDlg').hidden=true;saveIcons();toast('アイコンを変えました')});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-icreset]');if(!b)return;delete icons[b.dataset.icreset];saveIcons()});
 window.hubSync={attach:attachSync,detach:detachSync,toast,hasLocal:()=>Object.keys(items).length+Object.keys(todos).length};
 (async()=>{
