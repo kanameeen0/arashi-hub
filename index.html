@@ -767,7 +767,7 @@ function renderBday(){const L=[];
   for(const g of groups){if(scope!=='all'&&scope!=='g:'+g.id)continue;for(const n of g.m||[]){const b=(g.bd||{})[n];if(b)L.push({n,s:dn(n),c:mcol(g,n),bd:b,g:g.n,ic:icHTML(gmKey(g.id,n),'ic')||heartC(mcol(g,n))})}}
   L.forEach(x=>x.d=bdNext(x.bd));L.sort((a,b)=>a.d-b.d);
   $('bdayBox').hidden=!L.length;
-  $('bdList').innerHTML=L.slice(0,bdAll?99:3).map(x=>{const [m,d]=x.bd.split('-').map(Number);return `<li style="--c:${esc(x.c)}"><span class="bi">${x.ic}</span><span class="bn"><b>${esc(x.s)}</b><small>${m}月${d}日${x.g?'・'+esc(x.g):''}</small></span>${x.d===0?'<span class="bl now">今日🎉</span>':`<span class="bl">あと<b>${x.d}</b>日</span>`}</li>`}).join('')+(L.length>3?`<li class="bmore"><button type="button" id="bdMore">${bdAll?'閉じる':'ほかの'+(L.length-3)+'人も見る'}</button></li>`:'');}
+  $('bdList').innerHTML=L.slice(0,bdAll?99:2).map(x=>{const [m,d]=x.bd.split('-').map(Number);return `<li style="--c:${esc(x.c)}"><span class="bi">${x.ic}</span><span class="bn"><b>${esc(x.s)}</b><small>${m}月${d}日${x.g?'・'+esc(x.g):''}</small></span>${x.d===0?'<span class="bl now">今日🎉</span>':`<span class="bl">あと<b>${x.d}</b>日</span>`}</li>`}).join('')+(L.length>2?`<li class="bmore"><button type="button" id="bdMore">${bdAll?'閉じる':'ほかの'+(L.length-2)+'人も見る'}</button></li>`:'');}
 var bdAll=false;document.addEventListener('click',e=>{if(e.target.id==='bdMore'){bdAll=!bdAll;renderBday()}});
 function render(){renderFilters();renderBday();renderToday();renderNext();renderList();renderCal()}
 
