@@ -543,6 +543,7 @@ const MINI=[['ohno',12,5.2],['sakurai',18.6,10],['aiba',16.1,17.8],['nino',7.9,1
 const EMO=['🎤','⭐','🌙','☀️','🌈','🌸','🍓','🍒','🍀','🎀','💎','👑','⚡','🔥','🎸','🎧','🐰','🐻','🐱','🐶','🦊','🐧','🐬','🦄','💙','❤️','💚','💛','💜','🩷','🤍','🧡'];
 const icOf=k=>{const v=icons[k];if(typeof v!=='string')return '';if(v.startsWith('e:')&&EMO.includes(v.slice(2)))return v;if(/^px:(ohno|sakurai|aiba|nino|mj)$/.test(v))return v;if(v.startsWith('f:')&&v.length>2&&v.length<=14)return v;if(/^u:data:image\/(png|webp);base64,[A-Za-z0-9+/=]+$/.test(v)&&v.length<40000)return v;return ''};
 const icHTML=(k,cls)=>{const v=icOf(k);if(!v)return '';if(v.startsWith('e:'))return `<span class="${cls} emo" aria-hidden="true">${v.slice(2)}</span>`;if(v.startsWith('f:'))return `<span class="${cls} emo fm" aria-hidden="true">${esc(v.slice(2))}</span>`;if(v.startsWith('u:'))return `<img class="${cls} upi" src="${v.slice(2)}" alt="">`;return `<img class="${cls} pxi" src="${doll(v.slice(3))}" alt="">`};
+const heartC=c=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HP}" fill="${esc(c)}"/></svg>`;
 const heart=k=>k==='all'?`<svg viewBox="0 0 24 24" aria-hidden="true">${MINI.map(([m,x,y])=>`<path d="${HP}" fill="${mBy[m].c}" transform="translate(${x-4.6} ${y-4.4}) scale(.38)"/>`).join('')}</svg>`:`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HP}" fill="${mBy[k].c}"/></svg>`;
 
 // ---- state (keys kept from earlier versions) ----
@@ -591,7 +592,11 @@ const gBy=id=>groups.find(g=>g.id===id);
 const scopeG=()=>/^g:/.test(scope)?scope.slice(2):'';
 const inScope=it=>scope==='all'||(scope==='mine'?it.cat==='mine':scope==='arashi'?(!it.g&&it.cat!=='mine'):it.g===scopeG());
 const heartsOn=()=>scope==='all'||scope==='arashi';
-const pass=it=>inScope(it)&&(!heartsOn()||filterM==='all'||(!it.g&&(it.members||[]).includes(filterM)))&&(filterCat==='all'||grp(filterCat)[2].includes(it.cat));
+const gmKey=(gid,n)=>'gm:'+gid+':'+n;
+const memOpts=()=>{const g=gBy(scopeG());if(g)return (g.m||[]).map(n=>[gmKey(g.id,n),n,g.c]);return heartsOn()?M.map(m=>[m.k,m.s,m.c]):[]};
+const memName=k=>k.startsWith('gm:')?k.split(':').slice(2).join(':'):(mBy[k]?.s||'');
+const memPass=it=>{if(filterM==='all')return true;if(filterM.startsWith('gm:')){const [,gid]=filterM.split(':');return it.g===gid&&(it.gm||[]).includes(memName(filterM))}return !it.g&&(it.members||[]).includes(filterM)};
+const pass=it=>inScope(it)&&memPass(it)&&(filterCat==='all'||grp(filterCat)[2].includes(it.cat));
 const colorOf=it=>{if(it.g)return gBy(it.g)?.c||'var(--me)';if(it.cat==='mine')return 'var(--me)';const ms=it.members||[];return ms.length===1&&mBy[ms[0]]?mBy[ms[0]].c:'var(--all)'};
 const whoCat=it=>it.cat==='mine'&&!(it.members||[]).length?'わたしの予定':who(it)+' / '+catName(it.cat);
 const isApple=/iPhone|iPad|Macintosh/.test(navigator.userAgent)&&'ontouchend' in document;
@@ -628,20 +633,21 @@ function renderFilters(){
   if(scopeG()&&!gBy(scopeG()))scope='all';
   const sc=[['all','すべて'],['arashi','嵐']].concat(groups.map(g=>['g:'+g.id,g.n])).concat([['mine','わたし']]);
   document.querySelectorAll('.modes.scope').forEach(el=>{el.innerHTML=sc.map(([k,n])=>`<button type="button" data-scope="${esc(k)}" aria-pressed="${k===scope}">${icHTML(k,'sic')}${esc(n)}</button>`).join('')});
-  document.querySelector('#v-list .mf').hidden=!heartsOn();$('memSel').hidden=!heartsOn();
-  const opts=[['all','全員','var(--all)']].concat(M.map(m=>[m.k,m.s,m.c]));
-  $('mrow').innerHTML=opts.map(([k,n,c])=>`<button class="mb" style="--c:${c}" data-m="${k}" aria-pressed="${filterM===k}">${icHTML(k,'ic')||heart(k)}<span>${esc(n)}</span></button>`).join('');
+  const mo=memOpts();if(filterM!=='all'&&!mo.some(o=>o[0]===filterM))filterM='all';
+  document.querySelector('#v-list .mf').hidden=!mo.length;$('memSel').hidden=!mo.length;
+  const g=gBy(scopeG());const opts=[['all','全員',g?g.c:'var(--all)']].concat(mo);
+  $('mrow').innerHTML=opts.map(([k,n,c])=>`<button class="mb" style="--c:${c}" data-m="${esc(k)}" aria-pressed="${filterM===k}">${icHTML(k,'ic')||(g?heartC(c):heart(k))}<span>${esc(n)}</span></button>`).join('');
   const catOpts='<option value="all">すべての種類</option>'+GROUPS.filter(g=>scope==='all'||(scope==='mine')===(g[0]==='me')).map(([k,n])=>`<option value="${k}">${esc(n)}</option>`).join('');
   if(filterCat!=='all'&&scope!=='all'&&(scope==='mine')!==(filterCat==='me'))filterCat='all';
   for(const id of ['catSel','catSel2']){$(id).innerHTML=catOpts;$(id).value=filterCat;$(id).hidden=scope==='mine'}
-  $('memSel').innerHTML=opts.map(([k,n])=>`<option value="${k}">${k==='all'?'全員':esc(n)}</option>`).join('');$('memSel').value=filterM;
+  $('memSel').innerHTML=opts.map(([k,n])=>`<option value="${esc(k)}">${k==='all'?'全員':esc(n)}</option>`).join('');$('memSel').value=filterM;
 }
 function renderList(){
   const {all,isSample}=base();const t=todayS();
   let L=all.filter(pass).filter(it=>showPast?endOf(it)<t:endOf(it)>=t).sort(sortFn);if(showPast)L.reverse();
   $('listT').textContent=showPast?'過去の予定':'これからの予定';
   $('pastBtn').textContent=showPast?'これからの予定に戻る':'過去の予定を見る';
-  const parts=[];if(scope!=='all')parts.push(scope==='mine'?'わたし':scope==='arashi'?'嵐':(gBy(scopeG())?.n||''));if(filterM!=='all'&&heartsOn())parts.push(mBy[filterM].s);if(filterCat!=='all')parts.push(grp(filterCat)[1]);
+  const parts=[];if(scope!=='all')parts.push(scope==='mine'?'わたし':scope==='arashi'?'嵐':(gBy(scopeG())?.n||''));if(filterM!=='all')parts.push(memName(filterM));if(filterCat!=='all')parts.push(grp(filterCat)[1]);
   $('filterInfo').textContent=(parts.length?'絞り込み：'+parts.join('・')+'　':'')+L.length+'件'+(isSample?'（例）':'');
   $('sampleNote').hidden=!isSample;
   if(!L.length){$('listBody').innerHTML=`<p class="empty">${showPast?'過去の予定はありません。':'条件に合う予定はありません。<br>＋から追加できます。'}</p>`;return}
@@ -738,7 +744,7 @@ function openSheet(it,date,catK){
   if(it){$('fTitle').value=it.title;$('fDate').value=it.date;$('fTime').value=it.time||'';$('fCat').value=cat(it.cat)[0];setCh(it.ch||'');$('fPlace').value=it.place||'';$('fEnd').value=it.end||'';$('fSeat').value=it.seat||'';$('fNum').value=it.num||'';
     M.forEach(m=>$('fm-'+m.k).checked=(it.members||[]).includes(m.k));$('fUrl').value=it.url||'';$('fNote').value=it.note||'';
     $('optBox').open=!!(it.url||it.note);$('doneBtn').textContent=it.done?'未完了に戻す':'✓ 済みにする'}
-  else{$('fDate').value=date||todayS();if(filterM!=='all')$('fm-'+filterM).checked=true;if(filterCat!=='all')$('fCat').value=grp(filterCat)[2][0];if(!catK&&scope==='mine')catK='mine';if(catK){$('fCat').value=catK;M.forEach(m=>$('fm-'+m.k).checked=false)}setCh('');$('optBox').open=false}
+  else{$('fDate').value=date||todayS();if(mBy[filterM])$('fm-'+filterM).checked=true;if(filterM.startsWith('gm:'))syncGroup([memName(filterM)]);if(filterCat!=='all')$('fCat').value=grp(filterCat)[2][0];if(!catK&&scope==='mine')catK='mine';if(catK){$('fCat').value=catK;M.forEach(m=>$('fm-'+m.k).checked=false)}setCh('');$('optBox').open=false}
   const u=it&&safeUrl(it.url);const ol=$('openLink');ol.hidden=!u;if(u)ol.href=u;
   const ml=$('mapLink');ml.hidden=!(it&&it.place);if(it&&it.place)ml.href=mapUrl(it.place);
   $('editBtns').hidden=!it;$('delBtn').textContent='削除';pendingDel=false;
