@@ -184,7 +184,8 @@ textarea{min-height:72px}
 #acctIn{margin-top:10px}#acctWho{font-weight:700}
 .endl{margin-top:-2px}
 .glist{display:grid;gap:10px;margin-top:8px}
-.gmc{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}.gmc .status{width:100%;margin:0}
+.gmc{display:grid;gap:6px}.gmc .status{margin:0}.gmc>.btn{justify-self:start}
+.gmr{display:flex;gap:8px;align-items:center}.gmr input[type=text]{flex:1;min-width:0}.gmr input[type=color]{width:40px;height:40px;min-height:0;padding:2px;border-radius:50%;flex:none}.gmr .rm{border:0;background:none;color:var(--sub);font-size:22px;width:36px;height:44px;cursor:pointer;flex:none}
 .gmci{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700}.gmci input[type=color]{width:36px;height:36px;min-height:0;padding:2px;border-radius:50%}
 .gitem{border:1px solid var(--line);border-radius:14px;padding:10px;display:grid;gap:8px;border-left:6px solid var(--c)}
 .gitem .r{display:flex;gap:8px;align-items:center}.gitem .r input[type=text]{flex:1;min-width:0}
@@ -1050,16 +1051,28 @@ function renderGroups(){
   $('gList').innerHTML=groups.map(g=>`<div class="gitem" style="--c:${esc(g.c)}" data-gid="${esc(g.id)}">
     <div class="r">${icHTML('g:'+g.id,'gic')}<button class="btn" type="button" data-icon="g:${esc(g.id)}" style="flex:none">アイコンを選ぶ</button>${icOf('g:'+g.id)?`<button class="btn" type="button" data-icreset="g:${esc(g.id)}">外す</button>`:''}</div>
     <div class="r"><input type="color" value="${esc(g.c)}" data-gf="c" aria-label="グループの色"><input type="text" value="${esc(g.n)}" data-gf="n" maxlength="20" placeholder="グループ名" aria-label="グループ名"></div>
-    <label>メンバー（「、」で区切る・任意）<input type="text" value="${esc((g.m||[]).join('、'))}" data-gf="m" maxlength="200" placeholder="例：Aさん、Bさん"></label>
-    ${(g.m||[]).length?`<div class="gmc"><span class="status">メンバーカラー</span>${(g.m||[]).map(n=>`<label class="gmci"><input type="color" value="${esc(mcol(g,n))}" data-gmc="${esc(n)}" aria-label="${esc(n)}のメンバーカラー">${esc(n)}</label>`).join('')}</div>`:''}
+    <div class="gmc"><span class="status">メンバー（名前とメンバーカラー・任意）</span>
+      ${(g.m||[]).map((n,i)=>`<div class="gmr"><input type="color" value="${esc(mcol(g,n))}" data-gmc="${esc(n)}" aria-label="${esc(n)}のメンバーカラー"><input type="text" value="${esc(n)}" data-gmn="${i}" maxlength="20" placeholder="名前" aria-label="メンバー${i+1}の名前"><button type="button" class="rm" data-gmdel="${i}" aria-label="${esc(n)}を外す">×</button></div>`).join('')}
+      <button class="btn" type="button" data-gmadd="1">＋ メンバーを追加</button></div>
     <div class="r"><button class="btn danger" type="button" data-gdel="${esc(g.id)}">このグループを消す</button></div></div>`).join('')||'<p class="status">まだ登録していません。</p>';
 }
 $('gAdd').addEventListener('click',()=>{const id='g'+Date.now().toString(36);groups.push({id,n:'グループ'+(groups.length+1),c:GCOL[groups.length%GCOL.length],m:[]});saveGroups();renderGroups();const el=document.querySelector(`[data-gid="${id}"] [data-gf="n"]`);el?.focus();el?.select()});
 $('gList').addEventListener('change',e=>{const mc=e.target.dataset.gmc;if(mc!=null){const g=gBy(e.target.closest('[data-gid]').dataset.gid);if(g){g.mc={...(g.mc||{}),[mc]:e.target.value};saveGroups();renderGroups()}return}
+  const ni=e.target.dataset.gmn;if(ni!=null){const g=gBy(e.target.closest('[data-gid]').dataset.gid);if(!g)return;const i=+ni,old=g.m[i],nw=e.target.value.trim().slice(0,20);
+    if(!nw){if(!old){g.m.splice(i,1);saveGroups()}renderGroups();return}
+    if(nw!==old&&g.m.includes(nw)){toast('同じ名前のメンバーがいます');renderGroups();return}
+    g.m[i]=nw;if(old&&old!==nw){g.mc=g.mc||{};if(g.mc[old]){g.mc[nw]=g.mc[old];delete g.mc[old]}
+      Object.values(items).filter(it=>it.g===g.id&&(it.gm||[]).includes(old)).forEach(it=>putItem({...it,gm:it.gm.map(x=>x===old?nw:x)}))}
+    if(!old&&g.mc&&g.mc['']){g.mc[nw]=g.mc[''];delete g.mc['']}
+    if(!g.mc||!g.mc[nw]){g.mc={...(g.mc||{}),[nw]:g.c}}saveGroups();renderGroups();return}
   const f=e.target.dataset.gf;if(!f)return;const g=gBy(e.target.closest('[data-gid]').dataset.gid);if(!g)return;
   if(f==='n')g.n=e.target.value.trim().slice(0,20)||g.n;if(f==='c')g.c=e.target.value;if(f==='m')g.m=e.target.value.split(/[、,，\s]+/).map(x=>x.trim()).filter(Boolean).slice(0,30);
   saveGroups();renderGroups()});
-$('gList').addEventListener('click',e=>{const b=e.target.closest('[data-gdel]');if(!b)return;
+$('gList').addEventListener('click',e=>{
+  const ad=e.target.closest('[data-gmadd]');if(ad){const gid=ad.closest('[data-gid]').dataset.gid,g=gBy(gid);if(!g)return;if((g.m||[]).length>=30){toast('メンバーは30人までです');return}
+    g.m=g.m||[];g.m.push('');renderGroups();const el=document.querySelector(`[data-gid="${gid}"] [data-gmn="${g.m.length-1}"]`);el?.focus();g.m.pop();return}
+  const dl=e.target.closest('[data-gmdel]');if(dl){const g=gBy(dl.closest('[data-gid]').dataset.gid);if(!g)return;const n=g.m[+dl.dataset.gmdel];g.m.splice(+dl.dataset.gmdel,1);if(g.mc)delete g.mc[n];saveGroups();renderGroups();return}
+  const b=e.target.closest('[data-gdel]');if(!b)return;
   if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='もう一度押すと消す（予定は残ります）';return}
   groups=groups.filter(g=>g.id!==b.dataset.gdel);saveGroups();renderGroups()});
 let icTimer;function saveIcons(){saveLocal();renderMembers();renderGroups();render();if(db&&uid){clearTimeout(icTimer);icTimer=setTimeout(()=>icdoc().set({map:icons}).catch(()=>{}),500)}}
