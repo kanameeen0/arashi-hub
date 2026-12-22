@@ -1170,7 +1170,7 @@ if(FB_CONFIG&&window.hubSync){
     try{await F.sendPasswordResetEmail(auth,m);msg('パスワード再設定のメールを送りました。迷惑メールフォルダも確認してください。')}catch(x){msg(em(x))}});
   $('aLogout').addEventListener('click',async()=>{await pushOff(true).catch(()=>{});await F.signOut(auth);H.toast('ログアウトしました')});
   // ---- push ----
-  const VAPID=null; // Firebase → プロジェクトの設定 → Cloud Messaging → ウェブプッシュ証明書の「鍵ペア」
+  const VAPID='BAZykw_uuKsDCzzVZlu4Fvx41SA762Hm4KnJxB6wAersGiSTU-ydgAMcpxRvEEpktFCbkYWyWYJjnFeAWFyqU-M'; // Firebase → プロジェクトの設定 → Cloud Messaging → ウェブプッシュ証明書の「鍵ペア」
   const pmsg=t=>{$('pushMsg').textContent=t};
   const isiOS=/iPhone|iPad/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
