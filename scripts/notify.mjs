@@ -59,7 +59,15 @@ for (const u of users.docs) {
   const wantMorning = p.hour != null && p.hour >= 0 && hour >= p.hour && hour < p.hour + 3 && p.lastMorning !== today;
   const want3h = p.h3 !== false;
   let items = null;
-  if (wantMorning || want3h) items = (await db.collection(`users/${u.id}/items`).get()).docs.map(d => d.data()).filter(it => it && it.date && !it.done);
+  if (wantMorning || want3h) items = (await db.collection(`users/${u.id}/items`).get()).docs.map(d => d.data()).filter(it => it && it.date).flatMap(it => {
+    if (it.rep !== 'w') return it.done ? [] : [it];
+    const out = [], st = Date.parse(it.date + 'T00:00:00Z');
+    for (const d of [today, tomorrow]) {
+      const diff = Math.round((Date.parse(d + 'T00:00:00Z') - st) / 864e5);
+      if (diff >= 0 && diff % 7 === 0 && (!it.repEnd || d <= it.repEnd) && !(it.doneD || []).includes(d)) out.push({ ...it, id: it.id + '@' + d, date: d, end: '' });
+    }
+    return out;
+  });
 
   if (wantMorning) {
     const todays = items.filter(it => onDay(it, today)).sort(sortT);
