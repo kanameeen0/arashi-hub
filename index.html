@@ -75,7 +75,9 @@ button.next{width:100%;text-align:start;cursor:pointer}
 .mcard .ic{width:76px;height:76px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 3px var(--c);aspect-ratio:auto}
 .icbtns{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;margin-top:6px}.icbtns .btn{min-height:32px;font-size:12px;padding:2px 8px;white-space:nowrap}
 .gic{width:44px;height:44px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px var(--c);flex:none}
-.scope .sic{width:18px;height:18px;border-radius:50%;object-fit:cover;vertical-align:-4px;margin-right:4px}
+.scope .sic{width:20px;height:20px;border-radius:50%;object-fit:cover;flex:none;margin:0;display:inline-grid;place-items:center;line-height:1}
+.modes.scope button{display:inline-flex;align-items:center;justify-content:center;gap:5px}.modes.scope .sn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2}
+.modes.scope button.ionly{min-width:2.8em;flex:0 0 auto;padding:0 10px}.modes.scope button.ionly .sic{width:26px;height:26px}.scope .ionly .sic.emo{font-size:17px}.modes.scope .ionly .sic.fm{width:auto;font-size:15px;padding:0 2px}
 .mb{padding:8px 2px}
 .mb[aria-pressed=true]{border-color:var(--c,var(--ink));background:var(--soft)}
 .mb[aria-pressed=true] span{text-decoration:underline;text-decoration-thickness:3px;text-decoration-color:var(--c,var(--ink));text-underline-offset:4px}
@@ -392,6 +394,7 @@ form{display:grid;gap:12px}
         <div class="card set">
           <h2>推し</h2>
           <label style="margin-top:4px">推し<select id="oshiSel"></select></label>
+          <label style="margin-top:8px">予定・カレンダーのタブ<select id="tabModeSel"><option value="both">アイコンと名前</option><option value="icon">アイコンがあるときはアイコンだけ</option></select></label>
           <p class="status">選んだメンバーで絞り込んだ状態でアプリが開きます。</p>
           <div hidden><!-- 推しの部屋：2026-12-18 一旦非表示（ROOM_ON） --><label class="chk" style="margin-top:6px"><input type="checkbox" id="roomShow">予定画面に「推しの部屋」の入口を出す</label>
           <label class="chk"><input type="checkbox" id="roomAnim">部屋のキャラを動かす</label>
@@ -554,6 +557,7 @@ const HP='M12 20.6c-.35 0-.7-.12-.98-.35C6.7 16.8 2.6 13.5 2.6 9.1 2.6 6.2 4.8 4
 const MINI=[['ohno',12,5.2],['sakurai',18.6,10],['aiba',16.1,17.8],['nino',7.9,17.8],['mj',5.4,10]];
 const EMO=['🎤','⭐','🌙','☀️','🌈','🌸','🍓','🍒','🍀','🎀','💎','👑','⚡','🔥','🎸','🎧','🐰','🐻','🐱','🐶','🦊','🐧','🐬','🦄','💙','❤️','💚','💛','💜','🩷','🤍','🧡'];
 const icOf=k=>{const v=icons[k];if(typeof v!=='string')return '';if(v.startsWith('e:')&&EMO.includes(v.slice(2)))return v;if(/^px:(ohno|sakurai|aiba|nino|mj)$/.test(v))return v;if(v.startsWith('f:')&&v.length>2&&v.length<=14)return v;if(/^u:data:image\/(png|webp);base64,[A-Za-z0-9+/=]+$/.test(v)&&v.length<40000)return v;return ''};
+var tabMode=(()=>{try{return localStorage.getItem('arashiHub.tabMode')||'both'}catch(e){return 'both'}})();
 const icHTML=(k,cls)=>{const v=icOf(k);if(!v)return '';if(v.startsWith('e:'))return `<span class="${cls} emo" aria-hidden="true">${v.slice(2)}</span>`;if(v.startsWith('f:'))return `<span class="${cls} emo fm" aria-hidden="true">${esc(v.slice(2))}</span>`;if(v.startsWith('u:'))return `<img class="${cls} upi" src="${v.slice(2)}" alt="">`;return `<img class="${cls} pxi" src="${doll(v.slice(3))}" alt="">`};
 const heartC=c=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HP}" fill="${esc(c)}"/></svg>`;
 const heart=k=>k==='all'?`<svg viewBox="0 0 24 24" aria-hidden="true">${MINI.map(([m,x,y])=>`<path d="${HP}" fill="${mBy[m].c}" transform="translate(${x-4.6} ${y-4.4}) scale(.38)"/>`).join('')}</svg>`:`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HP}" fill="${mBy[k].c}"/></svg>`;
@@ -645,7 +649,7 @@ function renderNext(){
 function renderFilters(){
   if(scopeG()&&!gBy(scopeG()))scope='all';
   const sc=[['all','すべて'],['arashi','嵐']].concat(groups.map(g=>['g:'+g.id,g.n])).concat([['mine','わたし']]);
-  document.querySelectorAll('.modes.scope').forEach(el=>{el.innerHTML=sc.map(([k,n])=>`<button type="button" data-scope="${esc(k)}" aria-pressed="${k===scope}">${icHTML(k,'sic')}${esc(n)}</button>`).join('')});
+  document.querySelectorAll('.modes.scope').forEach(el=>{el.innerHTML=sc.map(([k,n])=>{const ic=icHTML(k,'sic'),only=ic&&tabMode==='icon';return `<button type="button" class="${only?'ionly':''}" data-scope="${esc(k)}" aria-pressed="${k===scope}" aria-label="${esc(n)}" title="${esc(n)}">${ic}${only?'':`<span class="sn">${esc(n)}</span>`}</button>`}).join('')});
   const mo=memOpts();if(filterM!=='all'&&!mo.some(o=>o[0]===filterM))filterM='all';
   document.querySelector('#v-list .mf').hidden=!mo.length;$('memSel').hidden=!mo.length;
   const g=gBy(scopeG());const opts=[['all','全員',g?g.c:'var(--all)']].concat(mo);
@@ -1053,6 +1057,7 @@ var LKS=[['X',q=>'https://x.com/search?q='+q+'&f=user'],['Instagram',q=>'https:/
 var lkOpen=new Set();
 function lkOn(g,n){const v=(g.ls||{})[n];return v!=null?!!v:((g.ml||{})[n]||[]).some(l=>l.u)}
 var hexIn=c=>`<input type="text" class="hex" value="${esc(String(c||'').toUpperCase())}" maxlength="7" spellcheck="false" autocomplete="off" inputmode="text" aria-label="カラーコード" placeholder="#RRGGBB">`;
+$('tabModeSel').value=tabMode;$('tabModeSel').addEventListener('change',e=>{tabMode=e.target.value;try{localStorage.setItem('arashiHub.tabMode',tabMode)}catch(x){}render()});
 load();renderMembers();renderGroups();render();renderRoomIn();show(view);
 $('featNote').textContent='予定はこの端末に保存されます。通信がなくても開けます。お知らせの読み取りは文章からの簡易読み取りです。';
 (async()=>{try{const c=window.claude;if(c&&c.use){const f=await c.use('sample');if(f){sampleFn=f;try{imgOK=!!(await f.limits())?.images}catch(e){}}}}catch(e){}if(!imgOK)$('shotBtn').hidden=true})();
