@@ -191,6 +191,8 @@ textarea{min-height:72px}
 .gmicon svg{width:60px;height:60px;display:block;margin:4px auto}
 .led{margin-top:8px}.led summary{cursor:pointer;color:var(--btn);font-weight:700;font-size:14px;padding:6px 0}
 .lrow{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.6fr) 32px;gap:6px;align-items:center;margin:6px 0}.lrow .rm{border:0;background:none;color:var(--sub);font-size:20px;height:44px;cursor:pointer}
+.lkchk{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--sub);margin:-2px 0 4px 52px;white-space:nowrap}.lkchk input{width:20px;height:20px;min-height:0;flex:none;margin:0;padding:0;accent-color:var(--btn)}
+.lkbox{margin:0 0 10px 8px;padding:8px;border-radius:12px;background:var(--bg);display:grid;gap:6px}.lkr{display:grid;grid-template-columns:5.2em minmax(0,1fr) auto;gap:6px;align-items:center;font-size:13px}.btn.sm{padding:8px 10px;font-size:13px;text-decoration:none}
 .gitem{border:1px solid var(--line);border-radius:14px;padding:10px;display:grid;gap:8px;border-left:6px solid var(--c)}
 .gitem .r{display:flex;gap:8px;align-items:center}.gitem .r input[type=text]{flex:1;min-width:0}
 .gitem input[type=color]{width:48px;height:44px;padding:2px;flex:none}
@@ -1076,17 +1078,28 @@ function detachSync(clear){
 const GCOL=['#e0679b','#2fa3a8','#e58a2b','#6a6fd8','#7aa83a','#c24f8f'];
 let gTimer;function saveGroups(){saveLocal();render();renderMembers();if(db&&uid){clearTimeout(gTimer);gTimer=setTimeout(()=>gdoc().set({list:groups}).catch(()=>{}),500)}}
 const gdoc=()=>db.doc('users/'+uid+'/meta/groups');
+var LKS=[['X',q=>'https://x.com/search?q='+q+'&f=user'],['Instagram',q=>'https://www.google.com/search?q='+q+'+site%3Ainstagram.com'],['公式サイト',q=>'https://www.google.com/search?q='+q+'+%E5%85%AC%E5%BC%8F']];
+var lkOpen=new Set();
 function renderGroups(){
   $('gList').innerHTML=groups.map(g=>`<div class="gitem" style="--c:${esc(g.c)}" data-gid="${esc(g.id)}">
     <div class="r">${icHTML('g:'+g.id,'gic')}<button class="btn" type="button" data-icon="g:${esc(g.id)}" style="flex:none">アイコンを選ぶ</button>${icOf('g:'+g.id)?`<button class="btn" type="button" data-icreset="g:${esc(g.id)}">外す</button>`:''}</div>
     <div class="r"><input type="color" value="${esc(g.c)}" data-gf="c" aria-label="グループの色"><input type="text" value="${esc(g.n)}" data-gf="n" maxlength="20" placeholder="グループ名" aria-label="グループ名"></div>
     <div class="gmc"><span class="status">メンバー（名前とメンバーカラー・任意）</span>
-      ${(g.m||[]).map((n,i)=>`<div class="gmr"><input type="color" value="${esc(mcol(g,n))}" data-gmc="${esc(n)}" aria-label="${esc(n)}のメンバーカラー"><input type="text" value="${esc(n)}" data-gmn="${i}" maxlength="20" placeholder="名前" aria-label="メンバー${i+1}の名前"><button type="button" class="rm" data-gmdel="${i}" aria-label="${esc(n)}を外す">×</button></div>`).join('')}
+      ${(g.m||[]).map((n,i)=>`<div class="gmr"><input type="color" value="${esc(mcol(g,n))}" data-gmc="${esc(n)}" aria-label="${esc(n)}のメンバーカラー"><input type="text" value="${esc(n)}" data-gmn="${i}" maxlength="20" placeholder="名前" aria-label="メンバー${i+1}の名前"><button type="button" class="rm" data-gmdel="${i}" aria-label="${esc(n)}を外す">×</button></div>${n?lkRow(g,n):''}`).join('')}
       <button class="btn" type="button" data-gmadd="1">＋ メンバーを追加</button></div>
     <div class="r"><button class="btn danger" type="button" data-gdel="${esc(g.id)}">このグループを消す</button></div></div>`).join('')||'<p class="status">まだ登録していません。</p>';
 }
 $('gAdd').addEventListener('click',()=>{const id='g'+Date.now().toString(36);groups.push({id,n:'グループ'+(groups.length+1),c:GCOL[groups.length%GCOL.length],m:[]});saveGroups();renderGroups();const el=document.querySelector(`[data-gid="${id}"] [data-gf="n"]`);el?.focus();el?.select()});
-$('gList').addEventListener('change',e=>{const mc=e.target.dataset.gmc;if(mc!=null){const g=gBy(e.target.closest('[data-gid]').dataset.gid);if(g){g.mc={...(g.mc||{}),[mc]:e.target.value};saveGroups();renderGroups()}return}
+function lkRow(g,n){const L=(g.ml||{})[n]||[];const on=(lkOpen||new Set()).has(g.id+':'+n)||L.some(l=>l.u);const q=encodeURIComponent(n+' '+g.n);
+  return `<label class="lkchk"><input type="checkbox" data-glk="${esc(n)}"${on?' checked':''}> リンクも入れる</label>`+(on?`<div class="lkbox">${LKS.map(([t,f])=>{const v=(L.find(l=>l.t===t)||{}).u||'';
+    return `<div class="lkr"><span>${t}</span><input type="url" inputmode="url" placeholder="https://" value="${esc(v)}" data-lkn="${esc(n)}" data-lkt="${t}" aria-label="${esc(n)}の${t}"><a class="btn sm" href="${f(q)}" target="_blank" rel="noopener">検索</a></div>`}).join('')}<p class="status">「検索」で本人のアカウントか確かめてから、URLをコピーして貼ってください。</p></div>`:'');}
+$('gList').addEventListener('change',e=>{
+  if(e.target.dataset.glk!=null){const g=gBy(e.target.closest('[data-gid]').dataset.gid);if(!g)return;const k=g.id+':'+e.target.dataset.glk;if(e.target.checked)lkOpen.add(k);else lkOpen.delete(k);renderGroups();return}
+  if(e.target.dataset.lkn!=null){const g=gBy(e.target.closest('[data-gid]').dataset.gid);if(!g)return;const n=e.target.dataset.lkn,t=e.target.dataset.lkt,u=e.target.value.trim();
+    if(u&&!safeUrl(u)){toast('https:// から始まるURLを入れてください');return}
+    const L=((g.ml||{})[n]||[]).filter(l=>l.t!==t);if(u){const i=LKS.findIndex(x=>x[0]===t);L.splice(Math.min(i,L.length),0,{t,u})}
+    g.ml={...(g.ml||{}),[n]:L};lkOpen.add(g.id+':'+n);saveGroups();renderGroups();toast(u?'リンクを保存しました':'リンクを消しました');return}
+const mc=e.target.dataset.gmc;if(mc!=null){const g=gBy(e.target.closest('[data-gid]').dataset.gid);if(g){g.mc={...(g.mc||{}),[mc]:e.target.value};saveGroups();renderGroups()}return}
   const ni=e.target.dataset.gmn;if(ni!=null){const g=gBy(e.target.closest('[data-gid]').dataset.gid);if(!g)return;const i=+ni,old=g.m[i],nw=e.target.value.trim().slice(0,20);
     if(!nw){if(!old){g.m.splice(i,1);saveGroups()}renderGroups();return}
     if(nw!==old&&g.m.includes(nw)){toast('同じ名前のメンバーがいます');renderGroups();return}
