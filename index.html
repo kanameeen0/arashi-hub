@@ -187,6 +187,10 @@ textarea{min-height:72px}
 .gmc{display:grid;gap:6px}.gmc .status{margin:0}.gmc>.btn{justify-self:start}
 .gmr{display:flex;gap:8px;align-items:center}.gmr input[type=text]{flex:1;min-width:0}.gmr input[type=color]{width:40px;height:40px;min-height:0;padding:2px;border-radius:50%;flex:none}.gmr .rm{border:0;background:none;color:var(--sub);font-size:22px;width:36px;height:44px;cursor:pointer;flex:none}
 .gmci{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700}.gmci input[type=color]{width:36px;height:36px;min-height:0;padding:2px;border-radius:50%}
+.mgh{grid-column:1/-1;margin:18px 2px 0;font-size:17px;display:flex;align-items:center;gap:6px;border-left:5px solid var(--c);padding-left:8px}
+.gmicon svg{width:60px;height:60px;display:block;margin:4px auto}
+.led{margin-top:8px}.led summary{cursor:pointer;color:var(--btn);font-weight:700;font-size:14px;padding:6px 0}
+.lrow{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.6fr) 32px;gap:6px;align-items:center;margin:6px 0}.lrow .rm{border:0;background:none;color:var(--sub);font-size:20px;height:44px;cursor:pointer}
 .gitem{border:1px solid var(--line);border-radius:14px;padding:10px;display:grid;gap:8px;border-left:6px solid var(--c)}
 .gitem .r{display:flex;gap:8px;align-items:center}.gitem .r input[type=text]{flex:1;min-width:0}
 .gitem input[type=color]{width:48px;height:44px;padding:2px;flex:none}
@@ -678,6 +682,31 @@ function renewText(k){
   if(!renew[k])return ['会員更新日は未設定です',''];const d=daysTo(renew[k]);
   return d<0?['更新日を過ぎています','w']:d===0?['今日が更新日です','w']:['更新まであと'+d+'日',d<=30?'w':''];
 }
+let ledOpen='';
+const linkLabel=(t,u)=>{if(t)return t;try{const h=new URL(u).hostname.replace(/^www\./,'');return {'x.com':'X','twitter.com':'X','instagram.com':'Instagram','youtube.com':'YouTube','tiktok.com':'TikTok','threads.net':'Threads'}[h]||h}catch(e){return 'リンク'}};
+const linksOf=k=>{const [t,gid,...r]=k.split(':');const g=gBy(gid);if(!g)return [];if(t==='g')return g.links||[];return (g.ml||{})[r.join(':')]||[]};
+function linkBlock(k){
+  const L=linksOf(k);
+  const view=L.filter(l=>safeUrl(l.u)).map(l=>`<a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(linkLabel(l.t,l.u))} ↗</a>`).join('');
+  return `<div class="links">${view||'<span class="status">リンクはまだありません</span>'}</div>
+    <details class="led" data-lk="${esc(k)}"${ledOpen===k?' open':''}><summary>リンクを編集</summary>
+      ${L.map((l,i)=>`<div class="lrow"><input data-lt="${i}" value="${esc(l.t||'')}" maxlength="20" placeholder="名前（例：X）" aria-label="リンクの名前"><input data-lu="${i}" type="url" inputmode="url" value="${esc(l.u||'')}" placeholder="https://" aria-label="URL"><button type="button" class="rm" data-ldel="${i}" aria-label="このリンクを消す">×</button></div>`).join('')}
+      <button class="btn" type="button" data-ladd="1">＋ リンクを追加</button><p class="status">https:// から始まるURLを入れてください。名前を空にすると、Xなどは自動で名前が付きます。</p></details>`;
+}
+function groupCards(g){
+  return `<h2 class="mgh" style="--c:${esc(g.c)}">${icHTML('g:'+g.id,'sic')}${esc(g.n)}</h2>
+  <article class="card mcard" style="--c:${esc(g.c)};grid-template-columns:1fr"><div><h3>${esc(g.n)}</h3><div class="fc">グループの公式リンク</div>${linkBlock('g:'+g.id)}</div></article>`+
+  (g.m||[]).map(n=>`<article class="card mcard" style="--c:${esc(mcol(g,n))}"><div class="gmicon">${heartC(mcol(g,n))}</div><div><h3>${esc(n)}</h3><div class="fc">${esc(g.n)}</div>${linkBlock(gmKey(g.id,n))}</div></article>`).join('');
+}
+function setLinks(k,L){const [t,gid,...r]=k.split(':');const g=gBy(gid);if(!g)return;if(t==='g')g.links=L;else{g.ml={...(g.ml||{}),[r.join(':')]:L}}ledOpen=k;saveGroups();renderMembers()}
+$('mgrid').addEventListener('change',e=>{const d=e.target.closest('[data-lk]');if(!d)return;const k=d.dataset.lk,L=linksOf(k).map(x=>({...x}));
+  if(e.target.dataset.lt!=null)L[+e.target.dataset.lt].t=e.target.value.trim().slice(0,20);
+  else if(e.target.dataset.lu!=null){const u=e.target.value.trim();if(u&&!safeUrl(u)){toast('https:// から始まるURLを入れてください');return}L[+e.target.dataset.lu].u=u}
+  else return;setLinks(k,L)});
+$('mgrid').addEventListener('click',e=>{const d=e.target.closest('[data-lk]');if(!d)return;const k=d.dataset.lk;
+  if(e.target.closest('[data-ladd]')){const L=linksOf(k).slice();if(L.length>=12)return toast('リンクは12個までです');L.push({t:'',u:''});setLinks(k,L);setTimeout(()=>document.querySelector(`[data-lk="${CSS.escape(k)}"] [data-lu="${L.length-1}"]`)?.focus());return}
+  const x=e.target.closest('[data-ldel]');if(x){const L=linksOf(k).slice();L.splice(+x.dataset.ldel,1);setLinks(k,L)}});
+$('mgrid').addEventListener('toggle',e=>{const d=e.target.closest&&e.target.closest('[data-lk]');if(d)ledOpen=d.open?d.dataset.lk:(ledOpen===d.dataset.lk?'':ledOpen)},true);
 function renderMembers(){
   $('mgrid').innerHTML=M.map(m=>{const [rt,rc]=renewText(m.k);return `<article class="card mcard" style="--c:${m.c}">
     <div>${icOf(m.k)&&icOf(m.k)!=='px:'+m.k?icHTML(m.k,'ic'):`<img src="${doll(m.k)}" alt="">`}
@@ -685,7 +714,7 @@ function renderMembers(){
     <div><h3>${esc(m.n)}</h3><div class="fc">${esc(m.fc)}</div>
     <div class="links">${m.links.map(([t,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)} ↗</a>`).join('')}</div>
     <label class="renew">会員更新日<input type="date" id="renew-${m.k}" data-k="${m.k}" value="${esc(renew[m.k]||'')}"><span id="renewCd-${m.k}" class="${rc}">${rt}</span></label></div>
-  </article>`}).join('')+`<article class="card mcard" style="--c:var(--sub);grid-template-columns:1fr"><div><h3>嵐</h3><div class="fc">グループの公式アカウント</div><div class="links"><a href="https://x.com/arashi5official" target="_blank" rel="noopener">嵐 公式X ↗</a></div></div></article>`;
+  </article>`}).join('')+`<article class="card mcard" style="--c:var(--sub);grid-template-columns:1fr"><div><h3>嵐</h3><div class="fc">グループの公式アカウント</div><div class="links"><a href="https://x.com/arashi5official" target="_blank" rel="noopener">嵐 公式X ↗</a></div></div></article>`+groups.map(groupCards).join('');
   $('asideDolls').innerHTML=M.map(m=>`<img src="${doll(m.k)}" alt="${esc(m.s)}">`).join('');
 }
 const TITLES={list:'予定',cal:'カレンダー',mem:'メンバー',set:'設定',room:'推しの部屋'};
@@ -1007,7 +1036,7 @@ $('importBtn').addEventListener('click',async()=>{
     if(items[r.id])up++;
     await putItem({id:r.id,date:r.date,time:String(r.time||''),cat:CATS.some(c=>c[0]===r.cat)?r.cat:'other',title:String(r.title),
       members:(r.members||[]).filter(k=>mBy[k]),url:String(r.url||''),ch:String(r.ch||'').slice(0,20),g:typeof r.g==='string'?r.g:'',gm:Array.isArray(r.gm)?r.gm.map(String).slice(0,30):[],place:String(r.place||'').slice(0,60),end:/^\d{4}-\d\d-\d\d$/.test(r.end||'')&&r.end>r.date?r.end:'',seat:String(r.seat||'').slice(0,40),num:String(r.num||'').slice(0,20),note:String(r.note||''),done:!!r.done,created:r.created||Date.now()});n++}
-  if(Array.isArray(j.groups))for(const g of j.groups){if(g&&typeof g.id==='string'&&g.n){const o={id:g.id,n:String(g.n).slice(0,20),c:/^#[0-9a-f]{6}$/i.test(g.c)?g.c:'#888888',m:Array.isArray(g.m)?g.m.map(String).slice(0,30):[],mc:g.mc&&typeof g.mc==='object'?Object.fromEntries(Object.entries(g.mc).filter(([k,v])=>/^#[0-9a-f]{6}$/i.test(v))):{}};const i=groups.findIndex(x=>x.id===g.id);if(i>=0)groups[i]=o;else groups.push(o)}}if(Array.isArray(j.groups)){saveGroups();renderGroups()}
+  if(Array.isArray(j.groups))for(const g of j.groups){if(g&&typeof g.id==='string'&&g.n){const o={id:g.id,n:String(g.n).slice(0,20),c:/^#[0-9a-f]{6}$/i.test(g.c)?g.c:'#888888',m:Array.isArray(g.m)?g.m.map(String).slice(0,30):[],links:Array.isArray(g.links)?g.links.filter(l=>l&&safeUrl(l.u)).map(l=>({t:String(l.t||'').slice(0,20),u:l.u})).slice(0,12):[],ml:g.ml&&typeof g.ml==='object'?Object.fromEntries(Object.entries(g.ml).map(([n,a])=>[n,(Array.isArray(a)?a:[]).filter(l=>l&&safeUrl(l.u)).map(l=>({t:String(l.t||'').slice(0,20),u:l.u})).slice(0,12)])):{},mc:g.mc&&typeof g.mc==='object'?Object.fromEntries(Object.entries(g.mc).filter(([k,v])=>/^#[0-9a-f]{6}$/i.test(v))):{}};const i=groups.findIndex(x=>x.id===g.id);if(i>=0)groups[i]=o;else groups.push(o)}}if(Array.isArray(j.groups)){saveGroups();renderGroups()}
   if(Array.isArray(j.todos))for(const x of j.todos){if(x&&typeof x.id==='string'&&/^\d{4}-\d\d-\d\d$/.test(x.date||'')&&x.text)todos[x.id]={id:x.id,date:x.date,text:String(x.text).slice(0,60),done:!!x.done,doneAt:String(x.doneAt||''),created:+x.created||Date.now()};if(db&&uid)tcol().doc(x.id).set({...todos[x.id]}).catch(()=>{})}
   saveLocal();renderTodos();
   if(j.renew&&typeof j.renew==='object'){for(const k of Object.keys(j.renew))if(mBy[k]&&/^\d{4}-\d\d-\d\d$/.test(j.renew[k]))renew[k]=j.renew[k];renderMembers();putRenew()}
@@ -1045,7 +1074,7 @@ function detachSync(clear){
   $('storeStatus').textContent='この端末に保存中';$('storeNote').textContent='ログインすると、スマホでもPCでも同じ予定が見られます。';
 }
 const GCOL=['#e0679b','#2fa3a8','#e58a2b','#6a6fd8','#7aa83a','#c24f8f'];
-let gTimer;function saveGroups(){saveLocal();render();if(db&&uid){clearTimeout(gTimer);gTimer=setTimeout(()=>gdoc().set({list:groups}).catch(()=>{}),500)}}
+let gTimer;function saveGroups(){saveLocal();render();renderMembers();if(db&&uid){clearTimeout(gTimer);gTimer=setTimeout(()=>gdoc().set({list:groups}).catch(()=>{}),500)}}
 const gdoc=()=>db.doc('users/'+uid+'/meta/groups');
 function renderGroups(){
   $('gList').innerHTML=groups.map(g=>`<div class="gitem" style="--c:${esc(g.c)}" data-gid="${esc(g.id)}">
@@ -1061,7 +1090,7 @@ $('gList').addEventListener('change',e=>{const mc=e.target.dataset.gmc;if(mc!=nu
   const ni=e.target.dataset.gmn;if(ni!=null){const g=gBy(e.target.closest('[data-gid]').dataset.gid);if(!g)return;const i=+ni,old=g.m[i],nw=e.target.value.trim().slice(0,20);
     if(!nw){if(!old){g.m.splice(i,1);saveGroups()}renderGroups();return}
     if(nw!==old&&g.m.includes(nw)){toast('同じ名前のメンバーがいます');renderGroups();return}
-    g.m[i]=nw;if(old&&old!==nw){g.mc=g.mc||{};if(g.mc[old]){g.mc[nw]=g.mc[old];delete g.mc[old]}
+    g.m[i]=nw;if(old&&old!==nw){g.mc=g.mc||{};if(g.mc[old]){g.mc[nw]=g.mc[old];delete g.mc[old]}if(g.ml&&g.ml[old]){g.ml[nw]=g.ml[old];delete g.ml[old]}
       Object.values(items).filter(it=>it.g===g.id&&(it.gm||[]).includes(old)).forEach(it=>putItem({...it,gm:it.gm.map(x=>x===old?nw:x)}))}
     if(!old&&g.mc&&g.mc['']){g.mc[nw]=g.mc[''];delete g.mc['']}
     if(!g.mc||!g.mc[nw]){g.mc={...(g.mc||{}),[nw]:g.c}}saveGroups();renderGroups();return}
