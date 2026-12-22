@@ -219,7 +219,7 @@ details.opt .in{display:grid;gap:10px;padding:0 12px 12px}
 .sheethead h2{font-size:22px;font-weight:900}
 .modes{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--soft);border-radius:12px;padding:4px;margin-bottom:14px}
 .modes button{border:0;background:none;border-radius:9px;min-height:44px;font-weight:700;font-size:15px;cursor:pointer;color:var(--sub)}
-.modes.scope{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(64px,1fr);overflow-x:auto;margin:4px 0 12px;scrollbar-width:none}.modes.scope button{white-space:nowrap;padding:0 10px}.cfil .modes.scope{flex:1 1 100%;margin:0 0 4px}
+.modes.scope{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 12px;scrollbar-width:none;min-width:0;max-width:100%}.modes.scope::-webkit-scrollbar{display:none}.modes.scope button{flex:1 0 auto;min-width:3.6em;max-width:11em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 12px}.cfil .modes.scope{flex:1 1 100%;width:100%;margin:0 0 4px}
 .modes button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
 form{display:grid;gap:12px}
 .editbar{display:flex;gap:8px;flex-wrap:wrap}
