@@ -184,6 +184,8 @@ textarea{min-height:72px}
 #acctIn{margin-top:10px}#acctWho{font-weight:700}
 .endl{margin-top:-2px}
 .glist{display:grid;gap:10px;margin-top:8px}
+.gmc{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}.gmc .status{width:100%;margin:0}
+.gmci{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700}.gmci input[type=color]{width:36px;height:36px;min-height:0;padding:2px;border-radius:50%}
 .gitem{border:1px solid var(--line);border-radius:14px;padding:10px;display:grid;gap:8px;border-left:6px solid var(--c)}
 .gitem .r{display:flex;gap:8px;align-items:center}.gitem .r input[type=text]{flex:1;min-width:0}
 .gitem input[type=color]{width:48px;height:44px;padding:2px;flex:none}
@@ -589,15 +591,16 @@ function samples(){
 }
 function base(){const own=Object.values(items);return {all:own.length?own:samples(),isSample:!own.length}}
 const gBy=id=>groups.find(g=>g.id===id);
+const mcol=(g,n)=>(g&&g.mc&&/^#[0-9a-f]{6}$/i.test(g.mc[n]||''))?g.mc[n]:(g?g.c:'#888888');
 const scopeG=()=>/^g:/.test(scope)?scope.slice(2):'';
 const inScope=it=>scope==='all'||(scope==='mine'?it.cat==='mine':scope==='arashi'?(!it.g&&it.cat!=='mine'):it.g===scopeG());
 const heartsOn=()=>scope==='all'||scope==='arashi';
 const gmKey=(gid,n)=>'gm:'+gid+':'+n;
-const memOpts=()=>{const g=gBy(scopeG());if(g)return (g.m||[]).map(n=>[gmKey(g.id,n),n,g.c]);return heartsOn()?M.map(m=>[m.k,m.s,m.c]):[]};
+const memOpts=()=>{const g=gBy(scopeG());if(g)return (g.m||[]).map(n=>[gmKey(g.id,n),n,mcol(g,n)]);return heartsOn()?M.map(m=>[m.k,m.s,m.c]):[]};
 const memName=k=>k.startsWith('gm:')?k.split(':').slice(2).join(':'):(mBy[k]?.s||'');
 const memPass=it=>{if(filterM==='all')return true;if(filterM.startsWith('gm:')){const [,gid]=filterM.split(':');return it.g===gid&&(it.gm||[]).includes(memName(filterM))}return !it.g&&(it.members||[]).includes(filterM)};
 const pass=it=>inScope(it)&&memPass(it)&&(filterCat==='all'||grp(filterCat)[2].includes(it.cat));
-const colorOf=it=>{if(it.g)return gBy(it.g)?.c||'var(--me)';if(it.cat==='mine')return 'var(--me)';const ms=it.members||[];return ms.length===1&&mBy[ms[0]]?mBy[ms[0]].c:'var(--all)'};
+const colorOf=it=>{if(it.g){const g=gBy(it.g);if(!g)return 'var(--me)';return (it.gm||[]).length===1?mcol(g,it.gm[0]):g.c}if(it.cat==='mine')return 'var(--me)';const ms=it.members||[];return ms.length===1&&mBy[ms[0]]?mBy[ms[0]].c:'var(--all)'};
 const whoCat=it=>it.cat==='mine'&&!(it.members||[]).length?'わたしの予定':who(it)+' / '+catName(it.cat);
 const isApple=/iPhone|iPad|Macintosh/.test(navigator.userAgent)&&'ontouchend' in document;
 const mapUrl=q=>isApple?'https://maps.apple.com/?q='+encodeURIComponent(q):'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);
@@ -717,7 +720,7 @@ const CHALL=CH.flatMap(g=>g[1]);
 $('fCh').innerHTML='<option value="">選ばない</option>'+CH.map(([g,a])=>`<optgroup label="${g}">${a.map(x=>`<option>${x}</option>`).join('')}</optgroup>`).join('')+'<option value="__other">その他（入力する）</option>';
 function fillGroupSel(){$('fGroupL').hidden=!groups.length;$('fGroup').innerHTML='<option value="">嵐</option>'+groups.map(g=>`<option value="${esc(g.id)}">${esc(g.n)}</option>`).join('')}
 function syncGroup(sel){const g=gBy($('fGroup').value);$('fMemBox').hidden=!!g;$('fGmBox').hidden=!g||!(g.m||[]).length;
-  if(g)$('fGm').innerHTML=(g.m||[]).map((n,i)=>`<label style="--c:${esc(g.c)}"><input type="checkbox" data-gm="${esc(n)}"${(sel||[]).includes(n)?' checked':''}><i aria-hidden="true"></i>${esc(n)}</label>`).join('')}
+  if(g)$('fGm').innerHTML=(g.m||[]).map((n,i)=>`<label style="--c:${esc(mcol(g,n))}"><input type="checkbox" data-gm="${esc(n)}"${(sel||[]).includes(n)?' checked':''}><i aria-hidden="true"></i>${esc(n)}</label>`).join('')}
 $('fGroup').addEventListener('change',()=>syncGroup([]));
 const syncCh=()=>{const tv=$('fCat').value==='tv';$('chBox').hidden=!tv;$('chOtherL').hidden=!(tv&&$('fCh').value==='__other')};
 $('fCat').addEventListener('change',syncCh);$('fCh').addEventListener('change',()=>{syncCh();if($('fCh').value==='__other')$('fChOther').focus()});
@@ -865,7 +868,7 @@ function clean(e){
 }
 function renderCands(){
   $('candBtns').hidden=!cands.length;
-  $('cands').innerHTML=cands.map((c,i)=>{const ms=c.members.map(k=>`<span class="tag m" style="--c:${mBy[k].c}">${esc(mBy[k].s)}</span>`).join('')||(c.g&&gBy(c.g)?`<span class="tag m" style="--c:${esc(gBy(c.g).c)}">${esc((c.gm||[]).join('・')||gBy(c.g).n)}</span>`:'<span class="tag">嵐</span>');
+  $('cands').innerHTML=cands.map((c,i)=>{const ms=c.members.map(k=>`<span class="tag m" style="--c:${mBy[k].c}">${esc(mBy[k].s)}</span>`).join('')||(c.g&&gBy(c.g)?`<span class="tag m" style="--c:${esc((c.gm||[]).length===1?mcol(gBy(c.g),c.gm[0]):gBy(c.g).c)}">${esc((c.gm||[]).join('・')||gBy(c.g).n)}</span>`:'<span class="tag">嵐</span>');
     return `<div class="cand" style="--c:${c.members.length===1?mBy[c.members[0]].c:'var(--all)'}">
       <div class="top2"><input type="checkbox" data-i="${i}" data-f="on" ${c.on?'checked':''} aria-label="この予定を追加する"><input data-i="${i}" data-f="title" value="${esc(c.title)}" aria-label="タイトル"></div>
       <div class="row"><input type="date" data-i="${i}" data-f="date" value="${esc(c.date)}" aria-label="日付">${c.end?`<input type="date" data-i="${i}" data-f="end" value="${esc(c.end)}" aria-label="終了日">`:''}<input inputmode="numeric" maxlength="8" placeholder="時刻 例 19:00" data-i="${i}" data-f="time" value="${esc(c.time)}" aria-label="時刻"></div>
@@ -1003,7 +1006,7 @@ $('importBtn').addEventListener('click',async()=>{
     if(items[r.id])up++;
     await putItem({id:r.id,date:r.date,time:String(r.time||''),cat:CATS.some(c=>c[0]===r.cat)?r.cat:'other',title:String(r.title),
       members:(r.members||[]).filter(k=>mBy[k]),url:String(r.url||''),ch:String(r.ch||'').slice(0,20),g:typeof r.g==='string'?r.g:'',gm:Array.isArray(r.gm)?r.gm.map(String).slice(0,30):[],place:String(r.place||'').slice(0,60),end:/^\d{4}-\d\d-\d\d$/.test(r.end||'')&&r.end>r.date?r.end:'',seat:String(r.seat||'').slice(0,40),num:String(r.num||'').slice(0,20),note:String(r.note||''),done:!!r.done,created:r.created||Date.now()});n++}
-  if(Array.isArray(j.groups))for(const g of j.groups){if(g&&typeof g.id==='string'&&g.n){const o={id:g.id,n:String(g.n).slice(0,20),c:/^#[0-9a-f]{6}$/i.test(g.c)?g.c:'#888888',m:Array.isArray(g.m)?g.m.map(String).slice(0,30):[]};const i=groups.findIndex(x=>x.id===g.id);if(i>=0)groups[i]=o;else groups.push(o)}}if(Array.isArray(j.groups)){saveGroups();renderGroups()}
+  if(Array.isArray(j.groups))for(const g of j.groups){if(g&&typeof g.id==='string'&&g.n){const o={id:g.id,n:String(g.n).slice(0,20),c:/^#[0-9a-f]{6}$/i.test(g.c)?g.c:'#888888',m:Array.isArray(g.m)?g.m.map(String).slice(0,30):[],mc:g.mc&&typeof g.mc==='object'?Object.fromEntries(Object.entries(g.mc).filter(([k,v])=>/^#[0-9a-f]{6}$/i.test(v))):{}};const i=groups.findIndex(x=>x.id===g.id);if(i>=0)groups[i]=o;else groups.push(o)}}if(Array.isArray(j.groups)){saveGroups();renderGroups()}
   if(Array.isArray(j.todos))for(const x of j.todos){if(x&&typeof x.id==='string'&&/^\d{4}-\d\d-\d\d$/.test(x.date||'')&&x.text)todos[x.id]={id:x.id,date:x.date,text:String(x.text).slice(0,60),done:!!x.done,doneAt:String(x.doneAt||''),created:+x.created||Date.now()};if(db&&uid)tcol().doc(x.id).set({...todos[x.id]}).catch(()=>{})}
   saveLocal();renderTodos();
   if(j.renew&&typeof j.renew==='object'){for(const k of Object.keys(j.renew))if(mBy[k]&&/^\d{4}-\d\d-\d\d$/.test(j.renew[k]))renew[k]=j.renew[k];renderMembers();putRenew()}
@@ -1048,10 +1051,12 @@ function renderGroups(){
     <div class="r">${icHTML('g:'+g.id,'gic')}<button class="btn" type="button" data-icon="g:${esc(g.id)}" style="flex:none">アイコンを選ぶ</button>${icOf('g:'+g.id)?`<button class="btn" type="button" data-icreset="g:${esc(g.id)}">外す</button>`:''}</div>
     <div class="r"><input type="color" value="${esc(g.c)}" data-gf="c" aria-label="グループの色"><input type="text" value="${esc(g.n)}" data-gf="n" maxlength="20" placeholder="グループ名" aria-label="グループ名"></div>
     <label>メンバー（「、」で区切る・任意）<input type="text" value="${esc((g.m||[]).join('、'))}" data-gf="m" maxlength="200" placeholder="例：Aさん、Bさん"></label>
+    ${(g.m||[]).length?`<div class="gmc"><span class="status">メンバーカラー</span>${(g.m||[]).map(n=>`<label class="gmci"><input type="color" value="${esc(mcol(g,n))}" data-gmc="${esc(n)}" aria-label="${esc(n)}のメンバーカラー">${esc(n)}</label>`).join('')}</div>`:''}
     <div class="r"><button class="btn danger" type="button" data-gdel="${esc(g.id)}">このグループを消す</button></div></div>`).join('')||'<p class="status">まだ登録していません。</p>';
 }
 $('gAdd').addEventListener('click',()=>{const id='g'+Date.now().toString(36);groups.push({id,n:'グループ'+(groups.length+1),c:GCOL[groups.length%GCOL.length],m:[]});saveGroups();renderGroups();const el=document.querySelector(`[data-gid="${id}"] [data-gf="n"]`);el?.focus();el?.select()});
-$('gList').addEventListener('change',e=>{const f=e.target.dataset.gf;if(!f)return;const g=gBy(e.target.closest('[data-gid]').dataset.gid);if(!g)return;
+$('gList').addEventListener('change',e=>{const mc=e.target.dataset.gmc;if(mc!=null){const g=gBy(e.target.closest('[data-gid]').dataset.gid);if(g){g.mc={...(g.mc||{}),[mc]:e.target.value};saveGroups();renderGroups()}return}
+  const f=e.target.dataset.gf;if(!f)return;const g=gBy(e.target.closest('[data-gid]').dataset.gid);if(!g)return;
   if(f==='n')g.n=e.target.value.trim().slice(0,20)||g.n;if(f==='c')g.c=e.target.value;if(f==='m')g.m=e.target.value.split(/[、,，\s]+/).map(x=>x.trim()).filter(Boolean).slice(0,30);
   saveGroups();renderGroups()});
 $('gList').addEventListener('click',e=>{const b=e.target.closest('[data-gdel]');if(!b)return;
