@@ -193,6 +193,9 @@ textarea{min-height:72px}
 .lrow{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.6fr) 32px;gap:6px;align-items:center;margin:6px 0}.lrow .rm{border:0;background:none;color:var(--sub);font-size:20px;height:44px;cursor:pointer}
 .lkchk{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--sub);margin:-2px 0 4px 52px;white-space:nowrap}.lkchk input{width:20px;height:20px;min-height:0;flex:none;margin:0;padding:0;accent-color:var(--btn)}
 .lkbox{margin:0 0 10px 8px;padding:8px;border-radius:12px;background:var(--bg);display:grid;gap:6px}.lkr{display:grid;grid-template-columns:5.2em minmax(0,1fr) auto;gap:6px;align-items:center;font-size:13px}.btn.sm{padding:8px 10px;font-size:13px;text-decoration:none}
+input[type=color]{-webkit-appearance:none;appearance:none;width:40px!important;height:40px!important;min-height:0!important;padding:0!important;border:3px solid #fff!important;border-radius:50%!important;box-shadow:0 0 0 1.5px var(--line,#ddd);overflow:hidden;cursor:pointer;flex:none;background:none}
+input[type=color]::-webkit-color-swatch-wrapper{padding:0}input[type=color]::-webkit-color-swatch{border:0;border-radius:50%}input[type=color]::-moz-color-swatch{border:0;border-radius:50%}
+input.hex{width:6.2em!important;flex:none!important;min-width:0;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;padding-left:8px;padding-right:6px;text-transform:uppercase}
 .gitem{border:1px solid var(--line);border-radius:14px;padding:10px;display:grid;gap:8px;border-left:6px solid var(--c)}
 .gitem .r{display:flex;gap:8px;align-items:center}.gitem .r input[type=text]{flex:1;min-width:0}
 .gitem input[type=color]{width:48px;height:44px;padding:2px;flex:none}
@@ -1046,6 +1049,9 @@ $('importBtn').addEventListener('click',async()=>{
 });
 
 // ---- boot ----
+var LKS=[['X',q=>'https://x.com/search?q='+q+'&f=user'],['Instagram',q=>'https://www.google.com/search?q='+q+'+site%3Ainstagram.com'],['公式サイト',q=>'https://www.google.com/search?q='+q+'+%E5%85%AC%E5%BC%8F']];
+var lkOpen=new Set();
+var hexIn=c=>`<input type="text" class="hex" value="${esc(String(c||'').toUpperCase())}" maxlength="7" spellcheck="false" autocomplete="off" inputmode="text" aria-label="カラーコード" placeholder="#RRGGBB">`;
 load();renderMembers();renderGroups();render();renderRoomIn();show(view);
 $('featNote').textContent='予定はこの端末に保存されます。通信がなくても開けます。お知らせの読み取りは文章からの簡易読み取りです。';
 (async()=>{try{const c=window.claude;if(c&&c.use){const f=await c.use('sample');if(f){sampleFn=f;try{imgOK=!!(await f.limits())?.images}catch(e){}}}}catch(e){}if(!imgOK)$('shotBtn').hidden=true})();
@@ -1078,14 +1084,18 @@ function detachSync(clear){
 const GCOL=['#e0679b','#2fa3a8','#e58a2b','#6a6fd8','#7aa83a','#c24f8f'];
 let gTimer;function saveGroups(){saveLocal();render();renderMembers();if(db&&uid){clearTimeout(gTimer);gTimer=setTimeout(()=>gdoc().set({list:groups}).catch(()=>{}),500)}}
 const gdoc=()=>db.doc('users/'+uid+'/meta/groups');
-var LKS=[['X',q=>'https://x.com/search?q='+q+'&f=user'],['Instagram',q=>'https://www.google.com/search?q='+q+'+site%3Ainstagram.com'],['公式サイト',q=>'https://www.google.com/search?q='+q+'+%E5%85%AC%E5%BC%8F']];
-var lkOpen=new Set();
+document.addEventListener('input',e=>{if(e.target.type==='color'){const h=e.target.nextElementSibling;if(h&&h.classList.contains('hex'))h.value=e.target.value.toUpperCase()}});
+document.addEventListener('change',e=>{const h=e.target;if(!h.classList||!h.classList.contains('hex'))return;e.stopPropagation();const c=h.previousElementSibling;
+  let v=h.value.trim().replace(/^＃/,'#').replace(/[０-９Ａ-Ｆａ-ｆ]/g,x=>String.fromCharCode(x.charCodeAt(0)-0xFEE0));if(v&&v[0]!=='#')v='#'+v;
+  if(/^#[0-9a-f]{3}$/i.test(v))v='#'+[...v.slice(1)].map(x=>x+x).join('');
+  if(!/^#[0-9a-f]{6}$/i.test(v)){toast('カラーコードは #E0679B のように6けたで入れてください');h.value=c.value.toUpperCase();return}
+  c.value=v.toLowerCase();h.value=v.toUpperCase();c.dispatchEvent(new Event('change',{bubbles:true}))},true);
 function renderGroups(){
   $('gList').innerHTML=groups.map(g=>`<div class="gitem" style="--c:${esc(g.c)}" data-gid="${esc(g.id)}">
     <div class="r">${icHTML('g:'+g.id,'gic')}<button class="btn" type="button" data-icon="g:${esc(g.id)}" style="flex:none">アイコンを選ぶ</button>${icOf('g:'+g.id)?`<button class="btn" type="button" data-icreset="g:${esc(g.id)}">外す</button>`:''}</div>
-    <div class="r"><input type="color" value="${esc(g.c)}" data-gf="c" aria-label="グループの色"><input type="text" value="${esc(g.n)}" data-gf="n" maxlength="20" placeholder="グループ名" aria-label="グループ名"></div>
+    <div class="r"><input type="color" value="${esc(g.c)}" data-gf="c" aria-label="グループの色">${hexIn(g.c)}<input type="text" value="${esc(g.n)}" data-gf="n" maxlength="20" placeholder="グループ名" aria-label="グループ名"></div>
     <div class="gmc"><span class="status">メンバー（名前とメンバーカラー・任意）</span>
-      ${(g.m||[]).map((n,i)=>`<div class="gmr"><input type="color" value="${esc(mcol(g,n))}" data-gmc="${esc(n)}" aria-label="${esc(n)}のメンバーカラー"><input type="text" value="${esc(n)}" data-gmn="${i}" maxlength="20" placeholder="名前" aria-label="メンバー${i+1}の名前"><button type="button" class="rm" data-gmdel="${i}" aria-label="${esc(n)}を外す">×</button></div>${n?lkRow(g,n):''}`).join('')}
+      ${(g.m||[]).map((n,i)=>`<div class="gmr"><input type="color" value="${esc(mcol(g,n))}" data-gmc="${esc(n)}" aria-label="${esc(n)}のメンバーカラー">${hexIn(mcol(g,n))}<input type="text" value="${esc(n)}" data-gmn="${i}" maxlength="20" placeholder="名前" aria-label="メンバー${i+1}の名前"><button type="button" class="rm" data-gmdel="${i}" aria-label="${esc(n)}を外す">×</button></div>${n?lkRow(g,n):''}`).join('')}
       <button class="btn" type="button" data-gmadd="1">＋ メンバーを追加</button></div>
     <div class="r"><button class="btn danger" type="button" data-gdel="${esc(g.id)}">このグループを消す</button></div></div>`).join('')||'<p class="status">まだ登録していません。</p>';
 }
