@@ -391,6 +391,17 @@ form{display:grid;gap:12px}
           <div id="gList" class="glist"></div>
           <button class="btn" type="button" id="gAdd" style="margin-top:8px">＋ グループを追加</button>
         </div>
+        <div class="card set" id="pushCard">
+          <h2>スマホに通知</h2>
+          <p class="status" id="pushNote">通知を使うには、上の「保存先」でログインしてください。</p>
+          <div id="pushBox" hidden>
+            <label class="chk"><input type="checkbox" id="pushOn">この端末で通知を受け取る</label>
+            <label style="margin-top:6px">毎朝のお知らせ（今日の予定・やること・明日の締切）<select id="pushHour"><option value="-1">送らない</option><option value="6">6時</option><option value="7">7時</option><option value="8">8時</option><option value="9">9時</option><option value="10">10時</option><option value="12">12時</option><option value="18">18時</option><option value="20">20時</option><option value="21">21時</option></select></label>
+            <label class="chk"><input type="checkbox" id="push3h">時刻つきの締切は3時間前にも知らせる</label>
+            <button class="btn" type="button" id="pushTest">テスト通知を送る</button>
+          </div>
+          <p class="status" id="pushMsg" role="status"></p>
+        </div>
         <div class="card set">
           <h2>スマホのカレンダーに入れる</h2>
           <p class="status">これからの予定（済みを除く）を、まとめてスマホのカレンダーに入れます。前日に通知が来て、カレンダーのウィジェットにも出ます。同じ予定を2回入れると、カレンダー側で重複することがあります。</p>
@@ -1157,7 +1168,48 @@ if(FB_CONFIG&&window.hubSync){
   $('aGoogle').addEventListener('click',async()=>{try{await F.signInWithPopup(auth,new F.GoogleAuthProvider());msg('')}catch(x){msg(em(x))}});
   $('aReset').addEventListener('click',async()=>{const m=$('aMail').value.trim();if(!m)return msg('上にメールアドレスを入れてから押してください。');
     try{await F.sendPasswordResetEmail(auth,m);msg('パスワード再設定のメールを送りました。迷惑メールフォルダも確認してください。')}catch(x){msg(em(x))}});
-  $('aLogout').addEventListener('click',async()=>{await F.signOut(auth);H.toast('ログアウトしました')});
+  $('aLogout').addEventListener('click',async()=>{await pushOff(true).catch(()=>{});await F.signOut(auth);H.toast('ログアウトしました')});
+  // ---- push ----
+  const VAPID=null; // Firebase → プロジェクトの設定 → Cloud Messaging → ウェブプッシュ証明書の「鍵ペア」
+  const pmsg=t=>{$('pushMsg').textContent=t};
+  const isiOS=/iPhone|iPad/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+  let msgr=null,myTok=localStorage.getItem('arashiHub.pushTok')||'';
+  const udoc=()=>F.doc(fs,'users',cur);
+  async function readPush(){try{const s=await F.getDoc(udoc());return (s.exists()&&s.data().push)||{}}catch(e){return {}}}
+  async function writePush(p){await F.setDoc(udoc(),{push:p,tz:'Asia/Tokyo'},{merge:false})}
+  async function pushOff(silent){
+    if(!cur||!myTok)return;const p=await readPush();if(p.tokens){delete p.tokens[myTok];await writePush(p)}
+    try{if(msgr)await F.deleteToken(msgr)}catch(e){}
+    myTok='';localStorage.removeItem('arashiHub.pushTok');$('pushOn').checked=false;if(!silent)pmsg('この端末の通知を止めました。');
+  }
+  async function pushOn(){
+    if(!VAPID){pmsg('通知の準備がまだ終わっていません（管理者の設定待ち）。');$('pushOn').checked=false;return}
+    if(isiOS&&!standalone){pmsg('iPhoneでは、ホーム画面に追加したアプリから開いて、ここをオンにしてください。');$('pushOn').checked=false;return}
+    if(!('Notification' in window)||!(await F.isSupported().catch(()=>false))){pmsg('この端末・ブラウザは通知に対応していません。');$('pushOn').checked=false;return}
+    const perm=await Notification.requestPermission();
+    if(perm!=='granted'){pmsg('通知が許可されませんでした。端末の設定でこのアプリの通知を許可してください。');$('pushOn').checked=false;return}
+    pmsg('設定しています…');
+    try{
+      const reg=await navigator.serviceWorker.ready;msgr=msgr||F.getMessaging(app);
+      const tok=await F.getToken(msgr,{vapidKey:VAPID,serviceWorkerRegistration:reg});
+      const p=await readPush();p.tokens=p.tokens||{};p.tokens[tok]=Date.now();if(p.hour==null)p.hour=8;if(p.h3==null)p.h3=true;
+      await writePush(p);myTok=tok;localStorage.setItem('arashiHub.pushTok',tok);syncPushUI(p);
+      pmsg('この端末で通知を受け取ります。');
+    }catch(e){pmsg('通知の設定に失敗しました（'+(e.code||e.message)+'）');$('pushOn').checked=false}
+  }
+  function syncPushUI(p){$('pushHour').value=String(p.hour==null?8:p.hour);$('push3h').checked=p.h3!==false;$('pushOn').checked=!!(myTok&&p.tokens&&p.tokens[myTok])}
+  async function showPush(){
+    if(!cur){$('pushBox').hidden=true;$('pushNote').textContent='通知を使うには、上の「保存先」でログインしてください。';return}
+    $('pushBox').hidden=false;$('pushNote').textContent=isiOS&&!standalone?'iPhoneはホーム画面に追加したアプリからだけ通知を受け取れます（iOS 16.4以降）。':'毎朝のお知らせと締切前の通知を、この端末に送ります。';
+    syncPushUI(await readPush());
+  }
+  F.onAuthStateChanged(auth,()=>showPush());
+  $('pushOn').addEventListener('change',e=>{e.target.checked?pushOn():pushOff()});
+  const savePref=async()=>{if(!cur)return;const p=await readPush();p.hour=+$('pushHour').value;p.h3=$('push3h').checked;await writePush(p);pmsg('通知の設定を保存しました。')};
+  $('pushHour').addEventListener('change',savePref);$('push3h').addEventListener('change',savePref);
+  $('pushTest').addEventListener('click',async()=>{if(!myTok){pmsg('先に「この端末で通知を受け取る」をオンにしてください。');return}
+    const p=await readPush();p.test=Date.now();await writePush(p);pmsg('テスト通知を予約しました。次の自動チェック（最大30分ほど）で届きます。')});
 }
 </script>
 </body>
