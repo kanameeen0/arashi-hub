@@ -198,6 +198,8 @@ textarea{min-height:72px}
 input[type=color]{-webkit-appearance:none;appearance:none;width:40px!important;height:40px!important;min-height:0!important;padding:0!important;border:3px solid #fff!important;border-radius:50%!important;box-shadow:0 0 0 1.5px var(--line,#ddd);overflow:hidden;cursor:pointer;flex:none;background:none}
 input[type=color]::-webkit-color-swatch-wrapper{padding:0}input[type=color]::-webkit-color-swatch{border:0;border-radius:50%}input[type=color]::-moz-color-swatch{border:0;border-radius:50%}
 input.hex{width:6.2em!important;flex:none!important;min-width:0;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;padding-left:8px;padding-right:6px;text-transform:uppercase}
+.gsum{display:flex!important;align-items:center;gap:10px}.gsum .gsn{flex:1;min-width:0;display:grid}.gsum .gsn b{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gsum .gsn small{color:var(--sub);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gsum .btn{flex:none}.gdot svg{width:30px;height:30px;display:block}
+.gfoot{justify-content:space-between}.gfoot .pri{min-width:7em}
 .gitem{border:1px solid var(--line);border-radius:14px;padding:10px;display:grid;gap:8px;border-left:6px solid var(--c)}
 .gitem .r{display:flex;gap:8px;align-items:center}.gitem .r input[type=text]{flex:1;min-width:0}
 .gitem input[type=color]{width:48px;height:44px;padding:2px;flex:none}
@@ -1096,16 +1098,21 @@ document.addEventListener('change',e=>{const h=e.target;if(!h.classList||!h.clas
   if(/^#[0-9a-f]{3}$/i.test(v))v='#'+[...v.slice(1)].map(x=>x+x).join('');
   if(!/^#[0-9a-f]{6}$/i.test(v)){toast('カラーコードは #E0679B のように6けたで入れてください');h.value=c.value.toUpperCase();return}
   c.value=v.toLowerCase();h.value=v.toUpperCase();c.dispatchEvent(new Event('change',{bubbles:true}))},true);
+var gEdit='';
 function renderGroups(){
-  $('gList').innerHTML=groups.map(g=>`<div class="gitem" style="--c:${esc(g.c)}" data-gid="${esc(g.id)}">
+  $('gList').innerHTML=groups.map(g=>g.id!==gEdit?`<div class="gitem gsum" style="--c:${esc(g.c)}" data-gid="${esc(g.id)}">${icHTML('g:'+g.id,'gic')||`<span class="gic gdot">${heartC(g.c)}</span>`}<span class="gsn"><b>${esc(g.n)}</b><small>${(g.m||[]).length?esc((g.m||[]).join('・')):'メンバー未登録'}</small></span><button class="btn" type="button" data-gedit="${esc(g.id)}">編集</button></div>`:`<div class="gitem" style="--c:${esc(g.c)}" data-gid="${esc(g.id)}">
     <div class="r">${icHTML('g:'+g.id,'gic')}<button class="btn" type="button" data-icon="g:${esc(g.id)}" style="flex:none">アイコンを選ぶ</button>${icOf('g:'+g.id)?`<button class="btn" type="button" data-icreset="g:${esc(g.id)}">外す</button>`:''}</div>
     <div class="r"><input type="color" value="${esc(g.c)}" data-gf="c" aria-label="グループの色">${hexIn(g.c)}<input type="text" value="${esc(g.n)}" data-gf="n" maxlength="20" placeholder="グループ名" aria-label="グループ名"></div>
     <div class="gmc"><span class="status">メンバー（名前とメンバーカラー・任意）</span>
       ${(g.m||[]).map((n,i)=>`<div class="gmr"><input type="color" value="${esc(mcol(g,n))}" data-gmc="${esc(n)}" aria-label="${esc(n)}のメンバーカラー">${hexIn(mcol(g,n))}<input type="text" value="${esc(n)}" data-gmn="${i}" maxlength="20" placeholder="名前" aria-label="メンバー${i+1}の名前"><button type="button" class="rm" data-gmdel="${i}" aria-label="${esc(n)}を外す">×</button></div>${n?lkRow(g,n):''}`).join('')}
       <button class="btn" type="button" data-gmadd="1">＋ メンバーを追加</button></div>
-    <div class="r"><button class="btn danger" type="button" data-gdel="${esc(g.id)}">このグループを消す</button></div></div>`).join('')||'<p class="status">まだ登録していません。</p>';
+    <div class="r gfoot"><button class="btn danger" type="button" data-gdel="${esc(g.id)}">このグループを消す</button><button class="btn pri" type="button" data-gdone="1">決定</button></div></div>`).join('')||'<p class="status">まだ登録していません。</p>';
 }
-$('gAdd').addEventListener('click',()=>{const id='g'+Date.now().toString(36);groups.push({id,n:'グループ'+(groups.length+1),c:GCOL[groups.length%GCOL.length],m:[]});saveGroups();renderGroups();const el=document.querySelector(`[data-gid="${id}"] [data-gf="n"]`);el?.focus();el?.select()});
+$('gList').addEventListener('mousedown',e=>{if(e.target.closest('[data-gdone],[data-gedit]'))e.preventDefault()});
+$('gList').addEventListener('click',e=>{const ed=e.target.closest('[data-gedit]');if(ed){document.activeElement?.blur?.();gEdit=ed.dataset.gedit;renderGroups();document.querySelector(`[data-gid="${CSS.escape(gEdit)}"]`)?.scrollIntoView({block:'start',behavior:'smooth'});return}
+  if(e.target.closest('[data-gdone]')){const a=document.activeElement;if(a&&a.closest&&a.closest('#gList')&&a.matches('input')){a.dispatchEvent(new Event('change',{bubbles:true}));document.activeElement?.blur?.()}const g=gBy(gEdit);if(g&&!g.n.trim())return toast('グループ名を入れてください');
+    if(g&&g.m){const m=g.m.filter(Boolean);if(m.length!==g.m.length){g.m=m;saveGroups()}}gEdit='';renderGroups();toast('保存しました');return}});
+$('gAdd').addEventListener('click',()=>{const id='g'+Date.now().toString(36);gEdit=id;groups.push({id,n:'グループ'+(groups.length+1),c:GCOL[groups.length%GCOL.length],m:[]});saveGroups();renderGroups();const el=document.querySelector(`[data-gid="${id}"] [data-gf="n"]`);el?.focus();el?.select()});
 function lkRow(g,n){const L=(g.ml||{})[n]||[];const on=lkOn(g,n);const q=encodeURIComponent(n+' '+g.n);
   return `<label class="lkchk"><input type="checkbox" data-glk="${esc(n)}"${on?' checked':''}> リンクも入れる</label>`+(on?`<div class="lkbox">${LKS.map(([t,f])=>{const v=(L.find(l=>l.t===t)||{}).u||'';
     return `<div class="lkr"><span>${t}</span><input type="url" inputmode="url" placeholder="https://" value="${esc(v)}" data-lkn="${esc(n)}" data-lkt="${t}" aria-label="${esc(n)}の${t}"><a class="btn sm" href="${f(q)}" target="_blank" rel="noopener">検索</a></div>`}).join('')}<p class="status">「検索」で本人のアカウントか確かめてから、URLをコピーして貼ってください。</p></div>`:'');}
