@@ -1,11 +1,13 @@
 // 30分おきにGitHub Actionsから実行。各ユーザーの通知設定（users/{uid}.push）を見て、FCMでプッシュ通知を送る。
-import admin from 'firebase-admin';
+import { initializeApp, cert } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
+import { getMessaging } from 'firebase-admin/messaging';
 
 const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
 if (!raw) { console.log('FIREBASE_SERVICE_ACCOUNT が未設定なので何もしません'); process.exit(0); }
-admin.initializeApp({ credential: admin.credential.cert(JSON.parse(raw)) });
-const db = admin.firestore();
-const fcm = admin.messaging();
+initializeApp({ credential: cert(JSON.parse(raw)) });
+const db = getFirestore();
+const fcm = getMessaging();
 
 const DL = new Set(['deadline', 'payment', 'renew', 'goodsdl']);
 const CAT = { deadline: '申込締切', payment: '入金締切', renew: 'FC更新', goodsdl: 'グッズ予約締切', result: '当落発表', ticket: '公演・発券', tv: '出演・配信', magazine: '雑誌発売', goods: 'グッズ発売', release: 'CD・映像', news: 'お知らせ', other: 'その他', mine: 'わたしの予定' };
