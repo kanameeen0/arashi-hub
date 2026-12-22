@@ -396,7 +396,7 @@ form{display:grid;gap:12px}
         <div class="card set">
           <h2>推し</h2>
           <label style="margin-top:4px">推し<select id="oshiSel"></select></label>
-          <label style="margin-top:8px">予定・カレンダーのタブ<select id="tabModeSel"><option value="both">アイコンと名前</option><option value="icon">アイコンがあるときはアイコンだけ</option></select></label>
+          <label style="margin-top:8px">予定・カレンダーのタブ<select id="tabModeSel"><option value="both">アイコン＋名前</option><option value="icon">アイコンだけ（アイコンがないときは名前）</option><option value="name">名前だけ</option></select></label>
           <p class="status">選んだメンバーで絞り込んだ状態でアプリが開きます。</p>
           <div hidden><!-- 推しの部屋：2026-12-18 一旦非表示（ROOM_ON） --><label class="chk" style="margin-top:6px"><input type="checkbox" id="roomShow">予定画面に「推しの部屋」の入口を出す</label>
           <label class="chk"><input type="checkbox" id="roomAnim">部屋のキャラを動かす</label>
@@ -651,7 +651,7 @@ function renderNext(){
 function renderFilters(){
   if(scopeG()&&!gBy(scopeG()))scope='all';
   const sc=[['all','すべて'],['arashi','嵐']].concat(groups.map(g=>['g:'+g.id,g.n])).concat([['mine','わたし']]);
-  document.querySelectorAll('.modes.scope').forEach(el=>{el.innerHTML=sc.map(([k,n])=>{const ic=icHTML(k,'sic'),only=ic&&tabMode==='icon';return `<button type="button" class="${only?'ionly':''}" data-scope="${esc(k)}" aria-pressed="${k===scope}" aria-label="${esc(n)}" title="${esc(n)}">${ic}${only?'':`<span class="sn">${esc(n)}</span>`}</button>`}).join('')});
+  document.querySelectorAll('.modes.scope').forEach(el=>{el.innerHTML=sc.map(([k,n])=>{const ic=tabMode==='name'?'':icHTML(k,'sic'),only=ic&&tabMode==='icon';return `<button type="button" class="${only?'ionly':''}" data-scope="${esc(k)}" aria-pressed="${k===scope}" aria-label="${esc(n)}" title="${esc(n)}">${ic}${only?'':`<span class="sn">${esc(n)}</span>`}</button>`}).join('')});
   const mo=memOpts();if(filterM!=='all'&&!mo.some(o=>o[0]===filterM))filterM='all';
   document.querySelector('#v-list .mf').hidden=!mo.length;$('memSel').hidden=!mo.length;
   const g=gBy(scopeG());const opts=[['all','全員',g?g.c:'var(--all)']].concat(mo);
