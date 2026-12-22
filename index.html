@@ -676,7 +676,7 @@ function renderCal(){
     if(i===35&&d.getMonth()!==calM.getMonth())break;
     const f=its[0];
     h+=`<button class="day${d.getMonth()!==calM.getMonth()?' out':''}${s===t?' today':''}${s===selDay?' sel':''}" data-d="${s}" aria-pressed="${s===selDay}" aria-label="${d.getMonth()+1}月${d.getDate()}日${s===t?'（今日）':''} 予定${its.length}件${its.some(x=>DL.has(x.cat)&&!x.done)?' 締切あり':''}">
-      <span class="n">${d.getDate()}</span>${f?`<span class="lb${DL.has(f.cat)&&!f.done?' w':''}" style="--c:${colorOf(f)}">${esc(cat(f.cat)[2])}</span>`:''}${its.length>1?`<span class="more">＋${its.length-1}件</span>`:''}</button>`;
+      <span class="n">${d.getDate()}</span>${f?`<span class="lb${DL.has(f.cat)&&!f.done?' w':''}" style="--c:${colorOf(f)}">${esc(f.cat==='mine'&&f.title?f.title:cat(f.cat)[2])}</span>`:''}${its.length>1?`<span class="more">＋${its.length-1}件</span>`:''}</button>`;
   }
   $('days').innerHTML=h;
   $('dayTitle').textContent=(()=>{const d=parse(selDay);return (d.getMonth()+1)+'月'+d.getDate()+'日（'+WD[d.getDay()]+'）'})();
