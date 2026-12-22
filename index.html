@@ -99,6 +99,11 @@ select.mini{width:auto;min-height:44px;font-weight:700;border-radius:12px;paddin
 .item .chev{font-size:22px;color:var(--sub)}
 .item.done{opacity:.55}.item.done .t{text-decoration:line-through}
 .today{padding:14px 16px;margin-bottom:12px}
+.bday{padding:12px 16px;margin-bottom:12px}.bday h3{margin:0 0 6px;font-size:15px}.bday ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.bday li{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:12px;background:color-mix(in srgb,var(--c) 12%,transparent)}
+.bday .bi{width:30px;height:30px;flex:none;display:grid;place-items:center}.bday .bi svg,.bday .bi img{width:28px;height:28px}.bday .bi .emo{font-size:20px}
+.bday .bn{flex:1;min-width:0;display:grid}.bday .bn small{color:var(--sub);font-size:12px}.bday .bl{font-size:13px;white-space:nowrap}.bday .bl b{font-size:22px;margin:0 2px;color:var(--c)}.bday .bl.now{font-weight:700;font-size:15px}
+.bday .bmore{background:none;padding:0}.bday .bmore button{border:0;background:none;color:var(--btn);font-weight:700;padding:6px 0;cursor:pointer;font-size:13px}
 .today .hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
 .today h2{margin:0;font-size:16px}
 .today .add{border:0;background:none;color:var(--btn);font:inherit;font-weight:700;font-size:14px;padding:8px 4px;cursor:pointer}
@@ -193,6 +198,7 @@ textarea{min-height:72px}
 .gmicon svg{width:60px;height:60px;display:block;margin:4px auto}
 .led{margin-top:8px}.led summary{cursor:pointer;color:var(--btn);font-weight:700;font-size:14px;padding:6px 0}
 .lrow{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.6fr) 32px;gap:6px;align-items:center;margin:6px 0}.lrow .rm{border:0;background:none;color:var(--sub);font-size:20px;height:44px;cursor:pointer}
+.bdr{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--sub);margin:2px 0 4px 52px;white-space:nowrap}.bdr select{width:auto;min-height:36px;padding:4px 6px;font-size:14px}
 .lkchk{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--sub);margin:-2px 0 4px 52px;white-space:nowrap}.lkchk input{width:20px;height:20px;min-height:0;flex:none;margin:0;padding:0;accent-color:var(--btn)}
 .lkbox{margin:0 0 10px 8px;padding:8px;border-radius:12px;background:var(--bg);display:grid;gap:6px}.lkr{display:grid;grid-template-columns:5.2em minmax(0,1fr) auto;gap:6px;align-items:center;font-size:13px}.btn.sm{padding:8px 10px;font-size:13px;text-decoration:none}
 input[type=color]{-webkit-appearance:none;appearance:none;width:40px!important;height:40px!important;min-height:0!important;padding:0!important;border:3px solid #fff!important;border-radius:50%!important;box-shadow:0 0 0 1.5px var(--line,#ddd);overflow:hidden;cursor:pointer;flex:none;background:none}
@@ -323,6 +329,7 @@ form{display:grid;gap:12px}
   <main>
     <section class="view" id="v-list" aria-labelledby="listT">
       <div id="nextMain"></div>
+      <section class="card bday" id="bdayBox" aria-labelledby="bdT" hidden><h3 id="bdT">🎂 誕生日まで</h3><ul id="bdList"></ul></section>
       <section class="card today" id="todayBox" aria-labelledby="todayT"><div id="todayEv"></div>
         <div class="todo"><h3 id="todoT">やること</h3><ul id="todoList" aria-labelledby="todoT"></ul>
           <form id="todoForm" class="todoadd" autocomplete="off"><label class="sr" for="todoIn">やることを追加</label><input id="todoIn" maxlength="60" placeholder="やることを追加（例：振込、CD予約）" enterkeyhint="done"><button class="btn" type="submit">追加</button></form></div></section>
@@ -533,11 +540,11 @@ form{display:grid;gap:12px}
 <script>
 {
 const M=[
- {k:'ohno',n:'大野 智',s:'大野',c:'var(--ohno)',fc:'個人サロン「さと島」',links:[['さと島 公式','https://sato-jima.com/'],['X','https://x.com/satojima_x'],['Instagram','https://www.instagram.com/satojima_official']]},
- {k:'sakurai',n:'櫻井 翔',s:'櫻井',c:'var(--sakurai)',fc:'ファンクラブ「THE SHOW」（FAMILY CLUB）',links:[['FAMILY CLUB','https://www.familyclub.jp/'],['FC開設のお知らせ','https://www.familyclub.jp/information/view/id/2261']]},
- {k:'aiba',n:'相葉 雅紀',s:'相葉',c:'var(--aiba)',fc:'相葉雅紀ファンクラブ（FAMILY CLUB）',links:[['FAMILY CLUB','https://www.familyclub.jp/'],['FC開設のお知らせ','https://www.familyclub.jp/information/view/id/2262']]},
- {k:'nino',n:'二宮 和也',s:'二宮',c:'var(--nino)',fc:'オフィスにの（FC「オフィスにのホールディングス」）',links:[['オフィスにの','https://office-nino.co.jp/'],['X','https://x.com/nino_honmono']]},
- {k:'mj',n:'松本 潤',s:'松本',c:'var(--mj)',fc:'公式メンバーシップ「MJ\'s Membership」',links:[['公式サイト','https://junmatsumoto.com/'],['Instagram','https://www.instagram.com/jun_matsumoto__mj/']]}
+ {k:'ohno',bd:'11-26',n:'大野 智',s:'大野',c:'var(--ohno)',fc:'個人サロン「さと島」',links:[['さと島 公式','https://sato-jima.com/'],['X','https://x.com/satojima_x'],['Instagram','https://www.instagram.com/satojima_official']]},
+ {k:'sakurai',bd:'01-25',n:'櫻井 翔',s:'櫻井',c:'var(--sakurai)',fc:'ファンクラブ「THE SHOW」（FAMILY CLUB）',links:[['FAMILY CLUB','https://www.familyclub.jp/'],['FC開設のお知らせ','https://www.familyclub.jp/information/view/id/2261']]},
+ {k:'aiba',bd:'12-24',n:'相葉 雅紀',s:'相葉',c:'var(--aiba)',fc:'相葉雅紀ファンクラブ（FAMILY CLUB）',links:[['FAMILY CLUB','https://www.familyclub.jp/'],['FC開設のお知らせ','https://www.familyclub.jp/information/view/id/2262']]},
+ {k:'nino',bd:'06-17',n:'二宮 和也',s:'二宮',c:'var(--nino)',fc:'オフィスにの（FC「オフィスにのホールディングス」）',links:[['オフィスにの','https://office-nino.co.jp/'],['X','https://x.com/nino_honmono']]},
+ {k:'mj',bd:'08-30',n:'松本 潤',s:'松本',c:'var(--mj)',fc:'公式メンバーシップ「MJ\'s Membership」',links:[['公式サイト','https://junmatsumoto.com/'],['Instagram','https://www.instagram.com/jun_matsumoto__mj/']]}
 ];
 const CATS=[['deadline','申込締切','締切'],['result','当落発表','当落'],['payment','入金締切','入金'],['ticket','公演・発券','公演'],['tv','出演・配信','出演'],['magazine','雑誌発売','雑誌'],['goods','グッズ発売','グッズ'],['goodsdl','グッズ予約締切','予約'],['release','CD・映像','発売'],['renew','FC更新','更新'],['news','お知らせ','告知'],['other','その他','他'],['mine','わたしの予定','自分']];
 const DL=new Set(['deadline','payment','renew','goodsdl']);
@@ -754,7 +761,15 @@ function renderTodos(){
   const L=Object.values(todos).filter(x=>x.date===t||(x.date<t&&(!x.done||x.doneAt===t))).sort((a,b)=>(a.done-b.done)||a.date.localeCompare(b.date)||a.created-b.created);
   $('todoList').innerHTML=L.map(x=>`<li class="${x.done?'done':''}"><button class="ck" type="button" data-todo="${esc(x.id)}" aria-pressed="${!!x.done}" aria-label="${esc(x.text)}を${x.done?'未完了に戻す':'済みにする'}"><span>✓</span></button><span class="tx">${esc(x.text)}${x.date<t?`<small>${md(x.date)}から</small>`:''}</span><button class="rm" type="button" data-rmtodo="${esc(x.id)}" aria-label="${esc(x.text)}を消す">×</button></li>`).join('');
 }
-function render(){renderFilters();renderToday();renderNext();renderList();renderCal()}
+function bdNext(md){const [m,d]=md.split('-').map(Number);const t=parse(todayS());let y=t.getFullYear();let x=new Date(y,m-1,d);if(x<t)x=new Date(y+1,m-1,d);return Math.round((x-t)/864e5)}
+function renderBday(){const L=[];
+  if(scope==='all'||scope==='arashi')for(const m of M)if(m.bd)L.push({n:m.n,s:m.s,c:m.c,bd:m.bd,ic:icHTML(m.k,'ic')||heart(m.k)});
+  for(const g of groups){if(scope!=='all'&&scope!=='g:'+g.id)continue;for(const n of g.m||[]){const b=(g.bd||{})[n];if(b)L.push({n,s:dn(n),c:mcol(g,n),bd:b,g:g.n,ic:icHTML(gmKey(g.id,n),'ic')||heartC(mcol(g,n))})}}
+  L.forEach(x=>x.d=bdNext(x.bd));L.sort((a,b)=>a.d-b.d);
+  $('bdayBox').hidden=!L.length;
+  $('bdList').innerHTML=L.slice(0,bdAll?99:3).map(x=>{const [m,d]=x.bd.split('-').map(Number);return `<li style="--c:${esc(x.c)}"><span class="bi">${x.ic}</span><span class="bn"><b>${esc(x.s)}</b><small>${m}月${d}日${x.g?'・'+esc(x.g):''}</small></span>${x.d===0?'<span class="bl now">今日🎉</span>':`<span class="bl">あと<b>${x.d}</b>日</span>`}</li>`}).join('')+(L.length>3?`<li class="bmore"><button type="button" id="bdMore">${bdAll?'閉じる':'ほかの'+(L.length-3)+'人も見る'}</button></li>`:'');}
+var bdAll=false;document.addEventListener('click',e=>{if(e.target.id==='bdMore'){bdAll=!bdAll;renderBday()}});
+function render(){renderFilters();renderBday();renderToday();renderNext();renderList();renderCal()}
 
 // ---- sheet / form ----
 $('fCat').innerHTML=GROUPS.map(([g,gn,ks])=>`<optgroup label="${esc(gn)}">${ks.map(k=>`<option value="${k}">${esc(catName(k))}</option>`).join('')}</optgroup>`).join('');
@@ -1052,7 +1067,7 @@ $('importBtn').addEventListener('click',async()=>{
     if(items[r.id])up++;
     await putItem({id:r.id,date:r.date,time:String(r.time||''),cat:CATS.some(c=>c[0]===r.cat)?r.cat:'other',title:String(r.title),
       members:(r.members||[]).filter(k=>mBy[k]),url:String(r.url||''),ch:String(r.ch||'').slice(0,20),g:typeof r.g==='string'?r.g:'',gm:Array.isArray(r.gm)?r.gm.map(String).slice(0,30):[],place:String(r.place||'').slice(0,60),end:/^\d{4}-\d\d-\d\d$/.test(r.end||'')&&r.end>r.date?r.end:'',seat:String(r.seat||'').slice(0,40),num:String(r.num||'').slice(0,20),note:String(r.note||''),done:!!r.done,created:r.created||Date.now()});n++}
-  if(Array.isArray(j.groups))for(const g of j.groups){if(g&&typeof g.id==='string'&&g.n){const o={id:g.id,n:String(g.n).slice(0,20),c:/^#[0-9a-f]{6}$/i.test(g.c)?g.c:'#888888',m:Array.isArray(g.m)?g.m.map(String).slice(0,30):[],links:Array.isArray(g.links)?g.links.filter(l=>l&&safeUrl(l.u)).map(l=>({t:String(l.t||'').slice(0,20),u:l.u})).slice(0,12):[],ml:g.ml&&typeof g.ml==='object'?Object.fromEntries(Object.entries(g.ml).map(([n,a])=>[n,(Array.isArray(a)?a:[]).filter(l=>l&&safeUrl(l.u)).map(l=>({t:String(l.t||'').slice(0,20),u:l.u})).slice(0,12)])):{},ls:g.ls&&typeof g.ls==='object'?Object.fromEntries(Object.entries(g.ls).map(([n,v])=>[n,!!v])):{},mc:g.mc&&typeof g.mc==='object'?Object.fromEntries(Object.entries(g.mc).filter(([k,v])=>/^#[0-9a-f]{6}$/i.test(v))):{}};const i=groups.findIndex(x=>x.id===g.id);if(i>=0)groups[i]=o;else groups.push(o)}}if(Array.isArray(j.groups)){saveGroups();renderGroups()}
+  if(Array.isArray(j.groups))for(const g of j.groups){if(g&&typeof g.id==='string'&&g.n){const o={id:g.id,n:String(g.n).slice(0,20),c:/^#[0-9a-f]{6}$/i.test(g.c)?g.c:'#888888',m:Array.isArray(g.m)?g.m.map(String).slice(0,30):[],links:Array.isArray(g.links)?g.links.filter(l=>l&&safeUrl(l.u)).map(l=>({t:String(l.t||'').slice(0,20),u:l.u})).slice(0,12):[],ml:g.ml&&typeof g.ml==='object'?Object.fromEntries(Object.entries(g.ml).map(([n,a])=>[n,(Array.isArray(a)?a:[]).filter(l=>l&&safeUrl(l.u)).map(l=>({t:String(l.t||'').slice(0,20),u:l.u})).slice(0,12)])):{},bd:g.bd&&typeof g.bd==='object'?Object.fromEntries(Object.entries(g.bd).filter(([n,v])=>/^\d\d-\d\d$/.test(v))):{},ls:g.ls&&typeof g.ls==='object'?Object.fromEntries(Object.entries(g.ls).map(([n,v])=>[n,!!v])):{},mc:g.mc&&typeof g.mc==='object'?Object.fromEntries(Object.entries(g.mc).filter(([k,v])=>/^#[0-9a-f]{6}$/i.test(v))):{}};const i=groups.findIndex(x=>x.id===g.id);if(i>=0)groups[i]=o;else groups.push(o)}}if(Array.isArray(j.groups)){saveGroups();renderGroups()}
   if(Array.isArray(j.todos))for(const x of j.todos){if(x&&typeof x.id==='string'&&/^\d{4}-\d\d-\d\d$/.test(x.date||'')&&x.text)todos[x.id]={id:x.id,date:x.date,text:String(x.text).slice(0,60),done:!!x.done,doneAt:String(x.doneAt||''),created:+x.created||Date.now()};if(db&&uid)tcol().doc(x.id).set({...todos[x.id]}).catch(()=>{})}
   saveLocal();renderTodos();
   if(j.renew&&typeof j.renew==='object'){for(const k of Object.keys(j.renew))if(mBy[k]&&/^\d{4}-\d\d-\d\d$/.test(j.renew[k]))renew[k]=j.renew[k];renderMembers();putRenew()}
@@ -1062,6 +1077,8 @@ $('importBtn').addEventListener('click',async()=>{
 // ---- boot ----
 var LKS=[['X',q=>'https://x.com/search?q='+q+'&f=user'],['Instagram',q=>'https://www.google.com/search?q='+q+'+site%3Ainstagram.com'],['公式サイト',q=>'https://www.google.com/search?q='+q+'+%E5%85%AC%E5%BC%8F']];
 var lkOpen=new Set();
+function bdRow(g,n){const b=((g.bd||{})[n]||'-').split('-');const o=(N,v,u)=>`<option value="">--</option>`+Array.from({length:N},(_,i)=>i+1).map(i=>`<option value="${String(i).padStart(2,'0')}"${+v===i?' selected':''}>${i}${u}</option>`).join('');
+  return `<div class="bdr">🎂 誕生日<select data-bdm="${esc(n)}" aria-label="${esc(n)}の誕生月">${o(12,b[0],'月')}</select><select data-bdd="${esc(n)}" aria-label="${esc(n)}の誕生日">${o(31,b[1],'日')}</select></div>`}
 function lkOn(g,n){const v=(g.ls||{})[n];return v!=null?!!v:((g.ml||{})[n]||[]).some(l=>l.u)}
 var hexIn=c=>`<input type="text" class="hex" value="${esc(String(c||'').toUpperCase())}" maxlength="7" spellcheck="false" autocomplete="off" inputmode="text" aria-label="カラーコード" placeholder="#RRGGBB">`;
 $('nameModeSel').value=nameMode;$('nameModeSel').addEventListener('change',e=>{nameMode=e.target.value;try{localStorage.setItem('arashiHub.nameMode',nameMode)}catch(x){}render()});$('tabModeSel').value=tabMode;$('tabModeSel').addEventListener('change',e=>{tabMode=e.target.value;try{localStorage.setItem('arashiHub.tabMode',tabMode)}catch(x){}render()});
@@ -1109,7 +1126,7 @@ function renderGroups(){
     <div class="r">${icHTML('g:'+g.id,'gic')}<button class="btn" type="button" data-icon="g:${esc(g.id)}" style="flex:none">アイコンを選ぶ</button>${icOf('g:'+g.id)?`<button class="btn" type="button" data-icreset="g:${esc(g.id)}">外す</button>`:''}</div>
     <div class="r"><input type="color" value="${esc(g.c)}" data-gf="c" aria-label="グループの色">${hexIn(g.c)}<input type="text" value="${esc(g.n)}" data-gf="n" maxlength="20" placeholder="グループ名" aria-label="グループ名"></div>
     <div class="gmc"><span class="status">メンバー（名前とメンバーカラー・任意）</span>
-      ${(g.m||[]).map((n,i)=>`<div class="gmr"><input type="color" value="${esc(mcol(g,n))}" data-gmc="${esc(n)}" aria-label="${esc(n)}のメンバーカラー">${hexIn(mcol(g,n))}<input type="text" value="${esc(n)}" data-gmn="${i}" maxlength="20" placeholder="名前" aria-label="メンバー${i+1}の名前"><button type="button" class="rm" data-gmdel="${i}" aria-label="${esc(n)}を外す">×</button></div>${n?lkRow(g,n):''}`).join('')}
+      ${(g.m||[]).map((n,i)=>`<div class="gmr"><input type="color" value="${esc(mcol(g,n))}" data-gmc="${esc(n)}" aria-label="${esc(n)}のメンバーカラー">${hexIn(mcol(g,n))}<input type="text" value="${esc(n)}" data-gmn="${i}" maxlength="20" placeholder="名前" aria-label="メンバー${i+1}の名前"><button type="button" class="rm" data-gmdel="${i}" aria-label="${esc(n)}を外す">×</button></div>${n?bdRow(g,n)+lkRow(g,n):''}`).join('')}
       <button class="btn" type="button" data-gmadd="1">＋ メンバーを追加</button></div>
     <div class="r gfoot"><button class="btn danger" type="button" data-gdel="${esc(g.id)}">このグループを消す</button><button class="btn pri" type="button" data-gdone="1">決定</button></div></div>`).join('')||'<p class="status">まだ登録していません。</p>';
 }
@@ -1122,6 +1139,8 @@ function lkRow(g,n){const L=(g.ml||{})[n]||[];const on=lkOn(g,n);const q=encodeU
   return `<label class="lkchk"><input type="checkbox" data-glk="${esc(n)}"${on?' checked':''}> リンクも入れる</label>`+(on?`<div class="lkbox">${LKS.map(([t,f])=>{const v=(L.find(l=>l.t===t)||{}).u||'';
     return `<div class="lkr"><span>${t}</span><input type="url" inputmode="url" placeholder="https://" value="${esc(v)}" data-lkn="${esc(n)}" data-lkt="${t}" aria-label="${esc(n)}の${t}"><a class="btn sm" href="${f(q)}" target="_blank" rel="noopener">検索</a></div>`}).join('')}<p class="status">「検索」で本人のアカウントか確かめてから、URLをコピーして貼ってください。</p></div>`:'');}
 $('gList').addEventListener('change',e=>{
+  if(e.target.dataset.bdm!=null||e.target.dataset.bdd!=null){const g=gBy(e.target.closest('[data-gid]').dataset.gid);if(!g)return;const n=e.target.dataset.bdm??e.target.dataset.bdd;const r=e.target.parentElement;const m=r.querySelector('[data-bdm]').value,d=r.querySelector('[data-bdd]').value;
+    g.bd={...(g.bd||{})};if(m&&d)g.bd[n]=m+'-'+d;else delete g.bd[n];saveGroups();if(m&&d)toast('誕生日を保存しました');return}
   if(e.target.dataset.glk!=null){const g=gBy(e.target.closest('[data-gid]').dataset.gid);if(!g)return;g.ls={...(g.ls||{}),[e.target.dataset.glk]:e.target.checked};saveGroups();renderGroups();return}
   if(e.target.dataset.lkn!=null){const g=gBy(e.target.closest('[data-gid]').dataset.gid);if(!g)return;const n=e.target.dataset.lkn,t=e.target.dataset.lkt,u=e.target.value.trim();
     if(u&&!safeUrl(u)){toast('https:// から始まるURLを入れてください');return}
@@ -1131,7 +1150,7 @@ const mc=e.target.dataset.gmc;if(mc!=null){const g=gBy(e.target.closest('[data-g
   const ni=e.target.dataset.gmn;if(ni!=null){const g=gBy(e.target.closest('[data-gid]').dataset.gid);if(!g)return;const i=+ni,old=g.m[i],nw=e.target.value.trim().slice(0,20);
     if(!nw){if(!old){g.m.splice(i,1);saveGroups()}renderGroups();return}
     if(nw!==old&&g.m.includes(nw)){toast('同じ名前のメンバーがいます');renderGroups();return}
-    g.m[i]=nw;if(old&&old!==nw){g.mc=g.mc||{};if(g.mc[old]){g.mc[nw]=g.mc[old];delete g.mc[old]}if(g.ml&&g.ml[old]){g.ml[nw]=g.ml[old];delete g.ml[old]}if(g.ls&&old in g.ls){g.ls[nw]=g.ls[old];delete g.ls[old]}
+    g.m[i]=nw;if(old&&old!==nw){g.mc=g.mc||{};if(g.mc[old]){g.mc[nw]=g.mc[old];delete g.mc[old]}if(g.ml&&g.ml[old]){g.ml[nw]=g.ml[old];delete g.ml[old]}if(g.ls&&old in g.ls){g.ls[nw]=g.ls[old];delete g.ls[old]}if(g.bd&&g.bd[old]){g.bd[nw]=g.bd[old];delete g.bd[old]}
       Object.values(items).filter(it=>it.g===g.id&&(it.gm||[]).includes(old)).forEach(it=>putItem({...it,gm:it.gm.map(x=>x===old?nw:x)}))}
     if(!old&&g.mc&&g.mc['']){g.mc[nw]=g.mc[''];delete g.mc['']}
     if(!g.mc||!g.mc[nw]){g.mc={...(g.mc||{}),[nw]:g.c}}saveGroups();renderGroups();return}
@@ -1141,7 +1160,7 @@ const mc=e.target.dataset.gmc;if(mc!=null){const g=gBy(e.target.closest('[data-g
 $('gList').addEventListener('click',e=>{
   const ad=e.target.closest('[data-gmadd]');if(ad){const gid=ad.closest('[data-gid]').dataset.gid,g=gBy(gid);if(!g)return;if((g.m||[]).length>=30){toast('メンバーは30人までです');return}
     g.m=g.m||[];g.m.push('');renderGroups();const el=document.querySelector(`[data-gid="${gid}"] [data-gmn="${g.m.length-1}"]`);el?.focus();g.m.pop();return}
-  const dl=e.target.closest('[data-gmdel]');if(dl){const g=gBy(dl.closest('[data-gid]').dataset.gid);if(!g)return;const n=g.m[+dl.dataset.gmdel];g.m.splice(+dl.dataset.gmdel,1);if(g.mc)delete g.mc[n];if(g.ls)delete g.ls[n];saveGroups();renderGroups();return}
+  const dl=e.target.closest('[data-gmdel]');if(dl){const g=gBy(dl.closest('[data-gid]').dataset.gid);if(!g)return;const n=g.m[+dl.dataset.gmdel];g.m.splice(+dl.dataset.gmdel,1);if(g.mc)delete g.mc[n];if(g.ls)delete g.ls[n];if(g.bd)delete g.bd[n];saveGroups();renderGroups();return}
   const b=e.target.closest('[data-gdel]');if(!b)return;
   if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='もう一度押すと消す（予定は残ります）';return}
   groups=groups.filter(g=>g.id!==b.dataset.gdel);saveGroups();renderGroups()});
