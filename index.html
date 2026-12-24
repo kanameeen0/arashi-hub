@@ -910,7 +910,12 @@ ${text}
   const v=await sampleFn.json(prompt,imgs&&imgs.length?{images:imgs}:{modelTier:'quick'});
   return Array.isArray(v?.events)?v.events:[];
 }
-let cands=[],shots=[],imgOK=false;
+let cands=[],shots=[],imgOK=false,ocrMode=false;
+const loadJS=src=>new Promise((ok,ng)=>{if(window.Tesseract)return ok();const sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=()=>ng(new Error('load'));document.head.appendChild(sc)});
+async function ocrShots(list,onP){await loadJS('./ocr/tesseract.min.js');const base=new URL('./ocr/',location.href).href;
+  const w=await Tesseract.createWorker('jpn',1,{workerPath:base+'worker.min.js',corePath:base+'core/',langPath:base+'lang',gzip:true,logger:m=>{if(m.status==='recognizing text')onP(m.progress);else if(/load|init/.test(m.status||''))onP(-1)}});
+  const out=[];try{for(let i=0;i<list.length;i++){const r=await w.recognize(list[i]);out.push(r.data.text)}}finally{await w.terminate()}
+  return out.join('\n').replace(/([^\x00-\x7F])[ \t]+(?=[^\x00-\x7F])/g,'$1').replace(/([^\x00-\x7F])[ \t]+(?=[0-9０-９:：/／])/g,'$1').replace(/([0-9])[ \t]+(?=[^\x00-\x7F])/g,'$1').replace(/\n{3,}/g,'\n\n').trim()}
 async function shrink(file){
   const url=URL.createObjectURL(file);
   try{const im=new Image();await new Promise((r,j)=>{im.onload=r;im.onerror=j;im.src=url});
@@ -958,6 +963,10 @@ $('parseBtn').addEventListener('click',async()=>{
   const b=$('parseBtn');b.disabled=true;b.textContent='読み取り中…';$('pMsg').textContent='';cands=[];renderCands();
   let list=[],how='';
   if(sampleFn&&(text||imgOK)){try{list=await aiParse(text.slice(0,6000),imgOK?shots.map(x=>x.blob):[]);how='Claudeで読み取りました。'}catch(e){how=e?.code==='rate_limited'?'混み合っているので簡易読み取りにしました。':'簡易読み取りにしました。';list=localParse(text)}}
+  else if(ocrMode&&shots.length){let t2=text;try{const n=shots.length;let k=0;const o=await ocrShots(shots.map(x=>x.blob),p=>{b.textContent=p<0?'読み取りの準備中…':'スクショを読み取り中… '+Math.round(p*100)+'%'});
+      t2=(text?text+'\n':'')+o;$('pText').value=t2;how='スクショの文字を読み取りました（読み間違いがあるかもしれません。下の文章を直して「読み取る」をもう一度押すこともできます）。';shots.forEach(x=>URL.revokeObjectURL(x.url));shots=[];renderShots()}
+    catch(e){how='スクショの読み取りに失敗しました。通信のよい所でもう一度試すか、文章を貼ってください。'}
+    list=localParse(t2)}
   else{list=localParse(text);how='簡易読み取りです。'}
   cands=list.map(clean).filter(Boolean);
     $('pMsg').textContent=cands.length?how+cands.length+'件見つかりました。内容を確認して追加してください。':'日付が見つかりませんでした。「自分で入力」から追加してください。';
@@ -1098,7 +1107,7 @@ var hexIn=c=>`<input type="text" class="hex" value="${esc(String(c||'').toUpperC
 $('nameModeSel').value=nameMode;$('nameModeSel').addEventListener('change',e=>{nameMode=e.target.value;try{localStorage.setItem('arashiHub.nameMode',nameMode)}catch(x){}render()});$('tabModeSel').value=tabMode;$('tabModeSel').addEventListener('change',e=>{tabMode=e.target.value;try{localStorage.setItem('arashiHub.tabMode',tabMode)}catch(x){}render()});
 load();renderMembers();renderGroups();render();renderRoomIn();show(view);
 $('featNote').textContent='予定はこの端末に保存されます。通信がなくても開けます。お知らせの読み取りは文章からの簡易読み取りです。';
-(async()=>{try{const c=window.claude;if(c&&c.use){const f=await c.use('sample');if(f){sampleFn=f;try{imgOK=!!(await f.limits())?.images}catch(e){}}}}catch(e){}if(!imgOK)$('shotBtn').hidden=true})();
+(async()=>{try{const c=window.claude;if(c&&c.use){const f=await c.use('sample');if(f){sampleFn=f;try{imgOK=!!(await f.limits())?.images}catch(e){}}}}catch(e){}if(!sampleFn&&typeof WebAssembly==='object'){imgOK=true;ocrMode=true}if(!imgOK)$('shotBtn').hidden=true})();
 let unsubs=[];
 function attachSync(d,id,label,note){
   detachSync();db=d;uid=id;$('storeStatus').textContent=label;$('storeNote').textContent=note;
