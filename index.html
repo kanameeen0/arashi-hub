@@ -687,7 +687,7 @@ function renderFilters(){
   const mo=memOpts();if(filterM!=='all'&&!mo.some(o=>o[0]===filterM))filterM='all';
   document.querySelector('#v-list .mf').hidden=!mo.length;$('memSel').hidden=!mo.length;
   const g=gBy(scopeG());const opts=[['all','全員',g?g.c:'var(--all)']].concat(mo);
-  $('mrow').innerHTML=opts.map(([k,n,c])=>`<button class="mb" style="--c:${c}" data-m="${esc(k)}" aria-pressed="${filterM===k}">${icHTML(k,'ic')||(g?(k==='all'?gHeart(g):heartC(c)):heart(k))}<span>${esc(n)}</span></button>`).join('');
+  $('mrow').innerHTML=opts.map(([k,n,c])=>`<button class="mb" style="--c:${c}" data-m="${esc(k)}" aria-pressed="${filterM===k}">${(g&&k==='all'?icHTML('g:'+g.id,'ic'):icHTML(k,'ic'))||(g?heartC(c):heart(k))}<span>${esc(n)}</span></button>`).join('');
   const catOpts='<option value="all">すべての種類</option>'+GROUPS.filter(g=>scope==='all'||(scope==='mine')===(g[0]==='me')).map(([k,n])=>`<option value="${k}">${esc(n)}</option>`).join('');
   if(filterCat!=='all'&&scope!=='all'&&(scope==='mine')!==(filterCat==='me'))filterCat='all';
   for(const id of ['catSel','catSel2']){$(id).innerHTML=catOpts;$(id).value=filterCat;$(id).hidden=scope==='mine'}
@@ -1190,7 +1190,7 @@ document.addEventListener('change',e=>{const h=e.target;if(!h.classList||!h.clas
   c.value=v.toLowerCase();h.value=v.toUpperCase();c.dispatchEvent(new Event('change',{bubbles:true}))},true);
 var gEdit='';
 function renderGroups(){
-  $('gList').innerHTML=groups.map(g=>g.id!==gEdit?`<div class="gitem gsum" style="--c:${esc(g.c)}" data-gid="${esc(g.id)}">${icHTML('g:'+g.id,'gic')||`<span class="gic gdot">${gHeart(g)}</span>`}<span class="gsn"><b>${esc(g.n)}</b><small>${(g.m||[]).length?esc((g.m||[]).join('・')):'メンバー未登録'}</small></span><button class="btn" type="button" data-gedit="${esc(g.id)}">編集</button></div>`:`<div class="gitem" style="--c:${esc(g.c)}" data-gid="${esc(g.id)}">
+  $('gList').innerHTML=groups.map(g=>g.id!==gEdit?`<div class="gitem gsum" style="--c:${esc(g.c)}" data-gid="${esc(g.id)}">${icHTML('g:'+g.id,'gic')||`<span class="gic gdot">${heartC(g.c)}</span>`}<span class="gsn"><b>${esc(g.n)}</b><small>${(g.m||[]).length?esc((g.m||[]).join('・')):'メンバー未登録'}</small></span><button class="btn" type="button" data-gedit="${esc(g.id)}">編集</button></div>`:`<div class="gitem" style="--c:${esc(g.c)}" data-gid="${esc(g.id)}">
     <div class="r">${icHTML('g:'+g.id,'gic')}<button class="btn" type="button" data-icon="g:${esc(g.id)}" style="flex:none">アイコンを選ぶ</button>${icOf('g:'+g.id)?`<button class="btn" type="button" data-icreset="g:${esc(g.id)}">外す</button>`:''}</div>
     <div class="r"><input type="color" value="${esc(g.c)}" data-gf="c" aria-label="グループの色">${hexIn(g.c)}<input type="text" value="${esc(g.n)}" data-gf="n" maxlength="20" placeholder="グループ名" aria-label="グループ名"></div>
     <div class="gmc"><span class="status">メンバー（名前とメンバーカラー・任意）</span>
