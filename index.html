@@ -202,6 +202,9 @@ textarea{min-height:72px}
 .lrow{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.6fr) 32px;gap:6px;align-items:center;margin:6px 0}.lrow .rm{border:0;background:none;color:var(--sub);font-size:20px;height:44px;cursor:pointer}
 .bdr{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--sub);margin:2px 0 4px 52px;white-space:nowrap}.bdr select{width:auto;min-height:36px;padding:4px 6px;font-size:14px}
 .repchk{display:flex!important;align-items:center;gap:8px;font-weight:700;margin:8px 0}.repchk input{width:22px;height:22px;min-height:0;margin:0;flex:none;accent-color:var(--btn)}
+.ncb{width:32px;height:32px;flex:none;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0;background:linear-gradient(135deg,transparent calc(50% - 1.5px),#d33 calc(50% - 1.5px),#d33 calc(50% + 1.5px),transparent calc(50% + 1.5px)),#fff}
+.ncb[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--ink)}
+input[type=color].ncoff{opacity:.35}.hex.ncl{display:inline-flex;align-items:center;justify-content:center;width:6.2em;flex:none;font-size:13px;color:var(--sub);font-family:inherit}
 .lkchk{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--sub);margin:-2px 0 4px 52px;white-space:nowrap}.lkchk input{width:20px;height:20px;min-height:0;flex:none;margin:0;padding:0;accent-color:var(--btn)}
 .lkbox{margin:0 0 10px 8px;padding:8px;border-radius:12px;background:var(--bg);display:grid;gap:6px}.lkr{display:grid;grid-template-columns:5.2em minmax(0,1fr) auto;gap:6px;align-items:center;font-size:13px}.btn.sm{padding:8px 10px;font-size:13px;text-decoration:none}
 input[type=color]{-webkit-appearance:none;appearance:none;width:40px!important;height:40px!important;min-height:0!important;padding:0!important;border:3px solid #fff!important;border-radius:50%!important;box-shadow:0 0 0 1.5px var(--line,#ddd);overflow:hidden;cursor:pointer;flex:none;background:none}
@@ -1192,13 +1195,13 @@ var gEdit='';
 function renderGroups(){
   $('gList').innerHTML=groups.map(g=>g.id!==gEdit?`<div class="gitem gsum" style="--c:${esc(gc(g))}" data-gid="${esc(g.id)}">${icHTML('g:'+g.id,'gic')||`<span class="gic gdot">${heartC(gc(g))}</span>`}<span class="gsn"><b>${esc(g.n)}</b><small>${(g.m||[]).length?esc((g.m||[]).join('・')):'メンバー未登録'}</small></span><button class="btn" type="button" data-gedit="${esc(g.id)}">編集</button></div>`:`<div class="gitem" style="--c:${esc(gc(g))}" data-gid="${esc(g.id)}">
     <div class="r">${icHTML('g:'+g.id,'gic')}<button class="btn" type="button" data-icon="g:${esc(g.id)}" style="flex:none">アイコンを選ぶ</button>${icOf('g:'+g.id)?`<button class="btn" type="button" data-icreset="g:${esc(g.id)}">外す</button>`:''}</div>
-    <div class="r">${g.nc?'':`<input type="color" value="${esc(g.c)}" data-gf="c" aria-label="グループの色">${hexIn(g.c)}`}<input type="text" value="${esc(g.n)}" data-gf="n" maxlength="20" placeholder="グループ名" aria-label="グループ名"></div>
-    <label class="lkchk" style="margin-left:0"><input type="checkbox" data-gnc="1"${g.nc?' checked':''}> グループの色なし（メンバーカラーだけ使う）</label>
+    <div class="r"><input type="color" value="${esc(g.c)}" data-gf="c" aria-label="グループの色"${g.nc?' class="ncoff"':''}><button type="button" class="ncb" data-gnc="1" aria-pressed="${!!g.nc}" aria-label="グループの色なし" title="色なし"></button>${g.nc?'<span class="hex ncl">色なし</span>':hexIn(g.c)}<input type="text" value="${esc(g.n)}" data-gf="n" maxlength="20" placeholder="グループ名" aria-label="グループ名"></div>
     <div class="gmc"><span class="status">メンバー（名前とメンバーカラー・任意）</span>
       ${(g.m||[]).map((n,i)=>`<div class="gmr"><input type="color" value="${esc(mcol(g,n))}" data-gmc="${esc(n)}" aria-label="${esc(n)}のメンバーカラー">${hexIn(mcol(g,n))}<input type="text" value="${esc(n)}" data-gmn="${i}" maxlength="20" placeholder="名前" aria-label="メンバー${i+1}の名前"><button type="button" class="rm" data-gmdel="${i}" aria-label="${esc(n)}を外す">×</button></div>${n?bdRow(g,n)+lkRow(g,n):''}`).join('')}
       <button class="btn" type="button" data-gmadd="1">＋ メンバーを追加</button></div>
     <div class="r gfoot"><button class="btn danger" type="button" data-gdel="${esc(g.id)}">このグループを消す</button><button class="btn pri" type="button" data-gdone="1">決定</button></div></div>`).join('')||'<p class="status">まだ登録していません。</p>';
 }
+$('gList').addEventListener('click',e=>{const b=e.target.closest('[data-gnc]');if(!b)return;const g=gBy(b.closest('[data-gid]').dataset.gid);if(!g)return;g.nc=!g.nc;saveGroups();renderGroups();toast(g.nc?'グループの色なしにしました':'グループの色を使います')});
 $('gList').addEventListener('mousedown',e=>{if(e.target.closest('[data-gdone],[data-gedit]'))e.preventDefault()});
 $('gList').addEventListener('click',e=>{const ed=e.target.closest('[data-gedit]');if(ed){document.activeElement?.blur?.();gEdit=ed.dataset.gedit;renderGroups();document.querySelector(`[data-gid="${CSS.escape(gEdit)}"]`)?.scrollIntoView({block:'start',behavior:'smooth'});return}
   if(e.target.closest('[data-gdone]')){const a=document.activeElement;if(a&&a.closest&&a.closest('#gList')&&a.matches('input')){a.dispatchEvent(new Event('change',{bubbles:true}));document.activeElement?.blur?.()}const g=gBy(gEdit);if(g&&!g.n.trim())return toast('グループ名を入れてください');
@@ -1208,7 +1211,6 @@ function lkRow(g,n){const L=(g.ml||{})[n]||[];const on=lkOn(g,n);const q=encodeU
   return `<label class="lkchk"><input type="checkbox" data-glk="${esc(n)}"${on?' checked':''}> リンクも入れる</label>`+(on?`<div class="lkbox">${LKS.map(([t,f])=>{const v=(L.find(l=>l.t===t)||{}).u||'';
     return `<div class="lkr"><span>${t}</span><input type="url" inputmode="url" placeholder="https://" value="${esc(v)}" data-lkn="${esc(n)}" data-lkt="${t}" aria-label="${esc(n)}の${t}"><a class="btn sm" href="${f(q)}" target="_blank" rel="noopener">検索</a></div>`}).join('')}<p class="status">「検索」で本人のアカウントか確かめてから、URLをコピーして貼ってください。</p></div>`:'');}
 $('gList').addEventListener('change',e=>{
-  if(e.target.dataset.gnc){const g=gBy(e.target.closest('[data-gid]').dataset.gid);if(!g)return;g.nc=e.target.checked;saveGroups();renderGroups();return}
   if(e.target.dataset.bdm!=null||e.target.dataset.bdd!=null){const g=gBy(e.target.closest('[data-gid]').dataset.gid);if(!g)return;const n=e.target.dataset.bdm??e.target.dataset.bdd;const r=e.target.parentElement;const m=r.querySelector('[data-bdm]').value,d=r.querySelector('[data-bdd]').value;
     g.bd={...(g.bd||{})};if(m&&d)g.bd[n]=m+'-'+d;else delete g.bd[n];saveGroups();if(m&&d)toast('誕生日を保存しました');return}
   if(e.target.dataset.glk!=null){const g=gBy(e.target.closest('[data-gid]').dataset.gid);if(!g)return;g.ls={...(g.ls||{}),[e.target.dataset.glk]:e.target.checked};saveGroups();renderGroups();return}
@@ -1225,7 +1227,7 @@ const mc=e.target.dataset.gmc;if(mc!=null){const g=gBy(e.target.closest('[data-g
     if(!old&&g.mc&&g.mc['']){g.mc[nw]=g.mc[''];delete g.mc['']}
     if(!g.nc&&(!g.mc||!g.mc[nw])){g.mc={...(g.mc||{}),[nw]:g.c}}saveGroups();renderGroups();return}
   const f=e.target.dataset.gf;if(!f)return;const g=gBy(e.target.closest('[data-gid]').dataset.gid);if(!g)return;
-  if(f==='n')g.n=e.target.value.trim().slice(0,20)||g.n;if(f==='c')g.c=e.target.value;if(f==='m')g.m=e.target.value.split(/[、,，\s]+/).map(x=>x.trim()).filter(Boolean).slice(0,30);
+  if(f==='n')g.n=e.target.value.trim().slice(0,20)||g.n;if(f==='c'){const w=g.nc;g.c=e.target.value;g.nc=false;if(w)setTimeout(renderGroups)}if(f==='m')g.m=e.target.value.split(/[、,，\s]+/).map(x=>x.trim()).filter(Boolean).slice(0,30);
   saveGroups();renderGroups()});
 $('gList').addEventListener('click',e=>{
   const ad=e.target.closest('[data-gmadd]');if(ad){const gid=ad.closest('[data-gid]').dataset.gid,g=gBy(gid);if(!g)return;if((g.m||[]).length>=30){toast('メンバーは30人までです');return}
