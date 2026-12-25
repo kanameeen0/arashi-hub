@@ -112,7 +112,9 @@ select.mini{width:auto;min-height:44px;font-weight:700;border-radius:12px;paddin
 .today li button{width:100%;display:grid;grid-template-columns:52px 10px minmax(0,1fr);gap:8px;align-items:center;text-align:start;border:0;background:none;padding:8px 0;border-top:1px solid var(--line);font:inherit;color:inherit;cursor:pointer}
 .today li:first-child button{border-top:0}
 .today .tm{font-weight:700;font-variant-numeric:tabular-nums}
-.today .dot{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.today .dot{width:10px;height:10px;border-radius:50%;background:var(--dotbg,var(--c))}
+.item.rb{border-left-width:1px;padding-left:15px;background:var(--bar) left top/6px 100% no-repeat,var(--card)}
+.day .lb.rb{border-left:0;padding-left:6px;background:var(--bar) left top/3px 100% no-repeat}
 .today .tt{overflow-wrap:anywhere}.today .tt small{display:block;color:var(--sub);font-size:13px}
 .today .done .tt{text-decoration:line-through;opacity:.55}
  .todo{border-top:1px solid var(--line);margin-top:8px;padding-top:10px}
@@ -640,6 +642,12 @@ const memOpts=()=>{const g=gBy(scopeG());if(g)return (g.m||[]).map(n=>[gmKey(g.i
 const memName=k=>k.startsWith('gm:')?k.split(':').slice(2).join(':'):(mBy[k]?.s||'');
 const memPass=it=>{if(filterM==='all')return true;if(filterM.startsWith('gm:')){const [,gid]=filterM.split(':');return it.g===gid&&(it.gm||[]).includes(memName(filterM))}return !it.g&&(it.members||[]).includes(filterM)};
 const pass=it=>inScope(it)&&memPass(it)&&(filterCat==='all'||grp(filterCat)[2].includes(it.cat));
+const colorsOf=it=>{if(!it.g)return null;const g=gBy(it.g);if(!g||(it.gm||[]).length===1)return null;const ns=(it.gm||[]).length?it.gm:(g.m||[]);if(ns.length<2)return null;return ns.slice(0,8).map(n=>mcol(g,n))};
+const stops=cs=>cs.map((c,i)=>`${c} ${(i/cs.length*100).toFixed(2)}% ${((i+1)/cs.length*100).toFixed(2)}%`).join(',');
+const sty=it=>{const cs=colorsOf(it);return `--c:${colorOf(it)}`+(cs?`;--bar:linear-gradient(180deg,${stops(cs)});--dotbg:conic-gradient(${stops(cs)})`:'')};
+const rbc=it=>colorsOf(it)?' rb':'';
+const heartG=(cs,id)=>`<svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" x2="1" y1="0" y2="0">${cs.map((c,i)=>`<stop offset="${i/cs.length}" stop-color="${esc(c)}"/><stop offset="${(i+1)/cs.length}" stop-color="${esc(c)}"/>`).join('')}</linearGradient></defs><path d="${HP}" fill="url(#${id})"/></svg>`;
+const gHeart=g=>{const cs=(g.m||[]).slice(0,8).map(n=>mcol(g,n));return cs.length>=2?heartG(cs,'hg'+g.id.replace(/\W/g,'')+Math.random().toString(36).slice(2,6)):heartC(g.c)};
 const colorOf=it=>{if(it.g){const g=gBy(it.g);if(!g)return 'var(--me)';return (it.gm||[]).length===1?mcol(g,it.gm[0]):g.c}if(it.cat==='mine')return 'var(--me)';const ms=it.members||[];return ms.length===1&&mBy[ms[0]]?mBy[ms[0]].c:'var(--all)'};
 const whoCat=it=>it.cat==='mine'&&!(it.members||[]).length?'わたしの予定':who(it)+' / '+catName(it.cat);
 const isApple=/iPhone|iPad|Macintosh/.test(navigator.userAgent)&&'ontouchend' in document;
@@ -655,7 +663,7 @@ function itemHTML(it){
   if(!it.done&&ongo&&!DL.has(it.cat))w=' <span class="now">開催中</span>';
   else if(!it.done&&dd>=0&&DL.has(it.cat))w=dd===0?' <span class="now">今日まで</span>':`<span class="w">・あと${dd}日</span>`;
   else if(!it.done&&dd===0)w=' <span class="now">今日</span>';
-  return `<li><button class="item${it.done?' done':''}" style="--c:${colorOf(it)}" data-id="${esc(it.id)}" aria-label="${d.getMonth()+1}月${d.getDate()}日 ${esc(it.title)} ${esc(who(it))} ${esc(catName(it.cat))}${it.done?' 完了':''}">
+  return `<li><button class="item${it.done?' done':''}${rbc(it)}" style="${sty(it)}" data-id="${esc(it.id)}" aria-label="${d.getMonth()+1}月${d.getDate()}日 ${esc(it.title)} ${esc(who(it))} ${esc(catName(it.cat))}${it.done?' 完了':''}">
     <span class="d"><b>${d.getDate()}</b><small>${WD[d.getDay()]}</small></span>
     <span><span class="t">${esc(it.title)}</span><br><span class="s">${esc(whoCat(it))}${rangeTxt(it)?' '+esc(rangeTxt(it)):''}${it.ch?' '+esc(it.ch):''}${it.time?' '+esc(it.time):''}${it.place?' ・📍'+esc(it.place):''}${w}${it.done?'・済み':''}</span></span>
     <span class="ckpad" aria-hidden="true"></span></button>${it.sample?'':`<button class="ck" type="button" data-ck="${esc(it.id)}" aria-pressed="${!!it.done}" aria-label="${esc(it.title)}を${it.done?'未完了に戻す':'済みにする'}"><span>✓</span></button>`}</li>`;
@@ -679,7 +687,7 @@ function renderFilters(){
   const mo=memOpts();if(filterM!=='all'&&!mo.some(o=>o[0]===filterM))filterM='all';
   document.querySelector('#v-list .mf').hidden=!mo.length;$('memSel').hidden=!mo.length;
   const g=gBy(scopeG());const opts=[['all','全員',g?g.c:'var(--all)']].concat(mo);
-  $('mrow').innerHTML=opts.map(([k,n,c])=>`<button class="mb" style="--c:${c}" data-m="${esc(k)}" aria-pressed="${filterM===k}">${icHTML(k,'ic')||(g?heartC(c):heart(k))}<span>${esc(n)}</span></button>`).join('');
+  $('mrow').innerHTML=opts.map(([k,n,c])=>`<button class="mb" style="--c:${c}" data-m="${esc(k)}" aria-pressed="${filterM===k}">${icHTML(k,'ic')||(g?(k==='all'?gHeart(g):heartC(c)):heart(k))}<span>${esc(n)}</span></button>`).join('');
   const catOpts='<option value="all">すべての種類</option>'+GROUPS.filter(g=>scope==='all'||(scope==='mine')===(g[0]==='me')).map(([k,n])=>`<option value="${k}">${esc(n)}</option>`).join('');
   if(filterCat!=='all'&&scope!=='all'&&(scope==='mine')!==(filterCat==='me'))filterCat='all';
   for(const id of ['catSel','catSel2']){$(id).innerHTML=catOpts;$(id).value=filterCat;$(id).hidden=scope==='mine'}
@@ -706,7 +714,7 @@ function renderCal(){
     if(i===35&&d.getMonth()!==calM.getMonth())break;
     const f=its[0];
     h+=`<button class="day${d.getMonth()!==calM.getMonth()?' out':''}${s===t?' today':''}${s===selDay?' sel':''}" data-d="${s}" aria-pressed="${s===selDay}" aria-label="${d.getMonth()+1}月${d.getDate()}日${s===t?'（今日）':''} 予定${its.length}件${its.some(x=>DL.has(x.cat)&&!x.done)?' 締切あり':''}">
-      <span class="n">${d.getDate()}</span>${f?`<span class="lb${DL.has(f.cat)&&!f.done?' w':''}" style="--c:${colorOf(f)}">${esc(f.cat==='mine'&&f.title?f.title:cat(f.cat)[2])}</span>`:''}${its.length>1?`<span class="more">＋${its.length-1}件</span>`:''}</button>`;
+      <span class="n">${d.getDate()}</span>${f?`<span class="lb${DL.has(f.cat)&&!f.done?' w':''}${rbc(f)}" style="${sty(f)}">${esc(f.cat==='mine'&&f.title?f.title:cat(f.cat)[2])}</span>`:''}${its.length>1?`<span class="more">＋${its.length-1}件</span>`:''}</button>`;
   }
   $('days').innerHTML=h;
   $('dayTitle').textContent=(()=>{const d=parse(selDay);return (d.getMonth()+1)+'月'+d.getDate()+'日（'+WD[d.getDay()]+'）'})();
@@ -764,7 +772,7 @@ function renderToday(){
   const t=todayS(),d=new Date();
   const list=expand(Object.values(items)).filter(it=>onDay(it,t)).sort(sortFn);
   $('todayEv').innerHTML=`<div class="hd"><h2 id="todayT">今日 ${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）</h2><button class="add" type="button" id="addMine">＋ 自分の予定</button></div>`+
-   (list.length?`<ul>${list.map(it=>`<li><button type="button" class="${it.done?'done':''}" data-id="${esc(it.id)}" style="--c:${colorOf(it)}"><span class="tm">${it.date<t?'開催中':esc(it.time||(rangeTxt(it)?'期間':'終日'))}</span><span class="dot" aria-hidden="true"></span><span class="tt">${esc(it.title)}<small>${esc(whoCat(it))}${rangeTxt(it)?' '+esc(rangeTxt(it)):''}${it.ch?' '+esc(it.ch):''}${it.place?' ・📍'+esc(it.place):''}</small></span></button></li>`).join('')}</ul>`
+   (list.length?`<ul>${list.map(it=>`<li><button type="button" class="${it.done?'done':''}" data-id="${esc(it.id)}" style="${sty(it)}"><span class="tm">${it.date<t?'開催中':esc(it.time||(rangeTxt(it)?'期間':'終日'))}</span><span class="dot" aria-hidden="true"></span><span class="tt">${esc(it.title)}<small>${esc(whoCat(it))}${rangeTxt(it)?' '+esc(rangeTxt(it)):''}${it.ch?' '+esc(it.ch):''}${it.place?' ・📍'+esc(it.place):''}</small></span></button></li>`).join('')}</ul>`
    :'<p class="empty">今日の予定はありません。嵐の予定も自分の予定も、今日の分はここにまとめて出ます。</p>');
   renderTodos();
 }
@@ -1182,7 +1190,7 @@ document.addEventListener('change',e=>{const h=e.target;if(!h.classList||!h.clas
   c.value=v.toLowerCase();h.value=v.toUpperCase();c.dispatchEvent(new Event('change',{bubbles:true}))},true);
 var gEdit='';
 function renderGroups(){
-  $('gList').innerHTML=groups.map(g=>g.id!==gEdit?`<div class="gitem gsum" style="--c:${esc(g.c)}" data-gid="${esc(g.id)}">${icHTML('g:'+g.id,'gic')||`<span class="gic gdot">${heartC(g.c)}</span>`}<span class="gsn"><b>${esc(g.n)}</b><small>${(g.m||[]).length?esc((g.m||[]).join('・')):'メンバー未登録'}</small></span><button class="btn" type="button" data-gedit="${esc(g.id)}">編集</button></div>`:`<div class="gitem" style="--c:${esc(g.c)}" data-gid="${esc(g.id)}">
+  $('gList').innerHTML=groups.map(g=>g.id!==gEdit?`<div class="gitem gsum" style="--c:${esc(g.c)}" data-gid="${esc(g.id)}">${icHTML('g:'+g.id,'gic')||`<span class="gic gdot">${gHeart(g)}</span>`}<span class="gsn"><b>${esc(g.n)}</b><small>${(g.m||[]).length?esc((g.m||[]).join('・')):'メンバー未登録'}</small></span><button class="btn" type="button" data-gedit="${esc(g.id)}">編集</button></div>`:`<div class="gitem" style="--c:${esc(g.c)}" data-gid="${esc(g.id)}">
     <div class="r">${icHTML('g:'+g.id,'gic')}<button class="btn" type="button" data-icon="g:${esc(g.id)}" style="flex:none">アイコンを選ぶ</button>${icOf('g:'+g.id)?`<button class="btn" type="button" data-icreset="g:${esc(g.id)}">外す</button>`:''}</div>
     <div class="r"><input type="color" value="${esc(g.c)}" data-gf="c" aria-label="グループの色">${hexIn(g.c)}<input type="text" value="${esc(g.n)}" data-gf="n" maxlength="20" placeholder="グループ名" aria-label="グループ名"></div>
     <div class="gmc"><span class="status">メンバー（名前とメンバーカラー・任意）</span>
