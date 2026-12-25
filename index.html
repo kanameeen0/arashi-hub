@@ -519,11 +519,12 @@ form{display:grid;gap:12px}
     <div id="pastePanel" hidden>
       <p class="hint">FCからのメールやお知らせの文章をコピーして貼ってください。日付を見つけて候補にするので、確認してから保存します。会員番号やログイン情報は貼らないでください。</p>
       <div class="shots" id="shots"><label class="btn filebtn" id="shotBtn"><input type="file" id="shotIn" accept="image/png,image/jpeg,image/webp,image/gif" multiple>スクショを選ぶ</label></div>
+      <label style="margin-top:10px">予定表の年月（スクショに月が写っていないとき・任意）<input type="month" id="pYm"></label>
       <label style="margin-top:10px">文章（スクショだけなら空でOK）<textarea id="pText" rows="7" placeholder="例：【会員限定】チケット先行受付のお知らせ　受付期間：1月10日(土)12:00〜1月15日(木)23:59　当落発表：1月20日(火)…"></textarea></label>
       <div class="editbar" style="margin-top:10px"><button class="btn pri" type="button" id="parseBtn">読み取る</button></div>
       <p class="hint" id="pMsg" role="status" style="margin-top:8px"></p>
       <div class="cands" id="cands"></div>
-      <div class="editbar" id="candBtns" hidden style="margin-top:10px"><button class="btn pri" type="button" id="addCands">チェックした予定を保存</button></div>
+      <div class="editbar" id="candBtns" hidden style="margin-top:10px"><button class="btn pri" type="button" id="addCands">チェックした予定を保存</button><button class="btn" type="button" id="candAll">すべて選ぶ</button></div>
     </div>
   </div>
 </div>
@@ -875,7 +876,33 @@ function guessCat(t){
   const R=[['goodsdl',/グッズ.*(予約|受注).*(締切|〆|まで|終了)|(予約|受注).*締切.*グッズ/],['goods',/グッズ/],['magazine',/雑誌|誌|表紙|掲載|発売.*号/],['result',/当落|当選|抽選結果|結果発表|発表/],['payment',/入金|支払|払込/],['deadline',/締切|〆切|受付|申込|申し込み|エントリー|先行/],['renew',/更新|継続/],['tv',/放送|出演|配信|ラジオ|オンエア|O\.A|OA/],['ticket',/公演|開演|発券|ライブ|コンサート|イベント/],['release',/CD|DVD|Blu-?ray|リリース|映像/]];
   for(const [k,r] of R)if(r.test(t))return k;return 'news';
 }
-function localParse(text){
+// 公式サイトの「SCHEDULE」ページのように、日付(01,02…)の下に番組・雑誌が並ぶ形
+function schedParse(text,ymHint){
+  const L=text.split(/\n/).map(x=>x.replace(/[ \t\u3000]+/g,' ').trim()).filter(Boolean);
+  const tl=/[（(]\s*([^()（）]{2,24}?)\s*[)）]\s*[〉>)}\]]?\s*$/;
+  const titles=L.filter(x=>tl.test(x)&&x.length>6).length;if(titles<3)return null;
+  let ym=ymHint;if(!ym){const m=text.match(/(20\d\d)\s*[.\/年]\s*(\d{1,2})(?!\d)/);if(m&&+m[2]>=1&&+m[2]<=12)ym=m[1]+'-'+String(+m[2]).padStart(2,'0')}
+  const guessed=!ym;if(!ym){const n=new Date();ym=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')}
+  const [Y,Mo]=ym.split('-').map(Number);const dim=new Date(Y,Mo,0).getDate();
+  const out=[],seen=new Set();let day=0,time='';
+  for(let i=0;i<L.length;i++){const x=L[i];
+    const dm=x.match(/^(0[1-9]|[12]\d|3[01])(?=\D|$)/);
+    if(dm&&(x.match(/(^|\s)\d{1,2}(?=\s|$)/g)||[]).length<3){const d=+dm[1];if(d>day&&d<=dim&&(day===0||d<=day+7)){day=d;time=''}}
+    const tm=x.match(/(?:^|[^\d])([01]?\d|2[0-9])\s*[:：.]\s*([0-5]\d)\s*[-~〜ー－]/);if(tm&&!tl.test(x)){time=String(+tm[1]).padStart(2,'0')+':'+tm[2];continue}
+    const t=x.match(tl);if(!t||!day||x.length<=6)continue;
+    let title=x.replace(/^[^\w\u3040-\u30ff\u4e00-\u9fff「『【]+/,'').replace(/\s*[〉>}\]]\s*$/,'').replace(/[)）]\s*[)）]$/,')').trim();
+    title=title.replace(/^(?:[a-z][A-Za-z]{0,3}|[A-Za-z]{1,4}\))\s+/,'').replace(/^\d\s*(?=[^\d\s])/,'').trim();
+    const pre=title.replace(/[(（][^()（）]*[)）]?\s*$/,'').replace(/[^A-Za-z0-9\u3040-\u30ff\u4e00-\u9fff]/g,'');if(!/[(（]/.test(title)||pre.length<3||/^(MAGAZ|MSAZ|MEAG|RELEASE|TV|RADIO)/i.test(pre)||/^(MAGAZ|MSAZ|MEAG|RELEASE)/i.test(t[1].replace(/\s/g,'')))continue;
+    const inTm=title.match(/^([01]?\d|2[0-9])\s*[:：.]\s*([0-5]\d)\s*[-~〜ー－]\s*/);if(inTm){time=String(+inTm[1]).padStart(2,'0')+':'+inTm[2];title=title.slice(inTm[0].length)}
+    const src=t[1];const tv=/系|テレビ|レビ|TB|TBS|NHK|Video|配信|ラジオ|放送|BS|CS|Netflix|Hulu|TVer|ABEMA|U-NEXT|Disney|YouTube|FM|ＦＭ|局|RKB|HBC|MBS|ABC|CBC|KBC|STV|HTB/i.test(src);
+    const mag=!tv&&/社|号|呈|出版|BP|新聞|Vol|ブックス|書店|プレス|パブリッシング|ハウス|ぴあ/i.test(src+title);
+    const date=Y+'-'+String(Mo).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+    const key=date+'|'+pre.replace(/[^\u3040-\u30ff\u4e00-\u9fff]/g,'').slice(-6)+'|'+(pre.replace(/[^\u3040-\u30ff\u4e00-\u9fff]/g,'').length<3?pre.slice(-8):'');if(seen.has(key)){time='';continue}seen.add(key);
+    const near=[x,L[i+1]||'',L[i+2]||''].join(' ');let members=guessMembers(near),g='',gm=[];
+    if(!members.length){const hit=groups.find(q=>(q.m||[]).some(n=>nameHit(near,n)))||groups.find(q=>text.includes(q.n));if(hit){g=hit.id;gm=(hit.m||[]).filter(n=>nameHit(near,n))}}
+    out.push({date,time:tv?time:'',title:title.slice(0,60),cat:tv?'tv':mag?'magazine':'news',ch:tv?(CHALL.find(c=>src.replace(/\s/g,'').includes(c.replace(/系$/,'')))||''):'',members,g,gm,note:''});time=''}
+  out.guessed=guessed;out.ym=ym;return out.length?out:null}
+function localParse(text){const sp=schedParse(text,$('pYm')&&$('pYm').value);if(sp)return sp;
   const now=new Date(),Y=now.getFullYear(),out=[];
   const re=/(?:(\d{4})[年\/\.\-])?\s*(\d{1,2})\s*[月\/\.]\s*(\d{1,2})\s*日?(?:\s*[（(][^）)]{1,3}[）)])?\s*(?:(\d{1,2})[:：時](\d{2})?)?/g;
   let members=guessMembers(text),g='',gm=[];
@@ -912,9 +939,16 @@ ${text}
 }
 let cands=[],shots=[],imgOK=false,ocrMode=false;
 const loadJS=src=>new Promise((ok,ng)=>{if(window.Tesseract)return ok();const sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=()=>ng(new Error('load'));document.head.appendChild(sc)});
-async function ocrShots(list,onP){await loadJS('./ocr/tesseract.min.js');const base=new URL('./ocr/',location.href).href;
+async function ocrTiles(blob){const bm=await createImageBitmap(blob);const W=bm.width,H=bm.height;
+  const sc=Math.max(1,Math.min(4,1500/W));const th=Math.round(2000/sc),ov=Math.round(60/sc),T=[];
+  for(let y=0;y<H;y+=th-ov){const h=Math.min(th,H-y);const c=document.createElement('canvas');c.width=Math.round(W*sc);c.height=Math.round(h*sc);const x=c.getContext('2d');
+    x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';x.drawImage(bm,0,y,W,h,0,0,c.width,c.height);
+    const d=x.getImageData(0,0,c.width,c.height),a=d.data;for(let k=0;k<a.length;k+=4){const g=.299*a[k]+.587*a[k+1]+.114*a[k+2];const v=g>200?255:Math.max(0,(g-40)*1.25);a[k]=a[k+1]=a[k+2]=v}x.putImageData(d,0,0);
+    T.push(c);if(y+h>=H)break}
+  bm.close&&bm.close();return T}
+async function ocrShots(list,onP,onP2=()=>{}){await loadJS('./ocr/tesseract.min.js');const base=new URL('./ocr/',location.href).href;
   const w=await Tesseract.createWorker('jpn',1,{workerPath:base+'worker.min.js',corePath:base+'core/',langPath:base+'lang',gzip:true,logger:m=>{if(m.status==='recognizing text')onP(m.progress);else if(/load|init/.test(m.status||''))onP(-1)}});
-  const out=[];try{for(let i=0;i<list.length;i++){const r=await w.recognize(list[i]);out.push(r.data.text)}}finally{await w.terminate()}
+  const out=[];try{for(let i=0;i<list.length;i++){const T=await ocrTiles(list[i]);for(let j=0;j<T.length;j++){onP2(i,j,T.length);const r=await w.recognize(T[j]);out.push(r.data.text)}}}finally{await w.terminate()}
   return out.join('\n').replace(/([^\x00-\x7F])[ \t]+(?=[^\x00-\x7F])/g,'$1').replace(/([^\x00-\x7F])[ \t]+(?=[0-9０-９:：/／])/g,'$1').replace(/([0-9])[ \t]+(?=[^\x00-\x7F])/g,'$1').replace(/\n{3,}/g,'\n\n').trim()}
 async function shrink(file){
   const url=URL.createObjectURL(file);
@@ -928,7 +962,7 @@ async function addShots(files){
   const imgs=[...files].filter(f=>/^image\//.test(f.type));if(!imgs.length)return;
   if(!imgOK){$('pMsg').textContent='この環境では画像の読み取りが使えません。文章を貼ってください。';return}
   for(const f of imgs){if(shots.length>=4){$('pMsg').textContent='スクショは4枚までです。';break}
-    const blob=await shrink(f);shots.push({blob,url:URL.createObjectURL(blob)})}
+    const blob=ocrMode?f:await shrink(f);shots.push({blob,url:URL.createObjectURL(blob)})}
   renderShots();
 }
 function renderShots(){
@@ -944,7 +978,8 @@ $('pastePanel').addEventListener('drop',e=>{if(e.dataTransfer?.files?.length){e.
 function clean(e){
   if(!e||!/^\d{4}-\d\d-\d\d$/.test(e.date||''))return null;
   return {date:e.date,time:/^\d\d:\d\d$/.test(e.time||'')?e.time:'',title:String(e.title||'お知らせ').slice(0,60),
-    cat:CATS.some(c=>c[0]===e.cat)?e.cat:'news',members:Array.isArray(e.members)?e.members.filter(k=>mBy[k]):[],note:String(e.note||'').slice(0,120),on:true};
+    cat:CATS.some(c=>c[0]===e.cat)?e.cat:'news',members:Array.isArray(e.members)?e.members.filter(k=>mBy[k]):[],note:String(e.note||'').slice(0,120),on:true,
+    g:e.g&&gBy(e.g)?e.g:'',gm:e.g&&gBy(e.g)&&Array.isArray(e.gm)?e.gm.filter(n=>(gBy(e.g).m||[]).includes(n)):[],ch:String(e.ch||'').slice(0,30),end:/^\d{4}-\d\d-\d\d$/.test(e.end||'')&&e.end>e.date?e.end:''};
 }
 function renderCands(){
   $('candBtns').hidden=!cands.length;
@@ -963,15 +998,17 @@ $('parseBtn').addEventListener('click',async()=>{
   const b=$('parseBtn');b.disabled=true;b.textContent='読み取り中…';$('pMsg').textContent='';cands=[];renderCands();
   let list=[],how='';
   if(sampleFn&&(text||imgOK)){try{list=await aiParse(text.slice(0,6000),imgOK?shots.map(x=>x.blob):[]);how='Claudeで読み取りました。'}catch(e){how=e?.code==='rate_limited'?'混み合っているので簡易読み取りにしました。':'簡易読み取りにしました。';list=localParse(text)}}
-  else if(ocrMode&&shots.length){let t2=text;try{const n=shots.length;let k=0;const o=await ocrShots(shots.map(x=>x.blob),p=>{b.textContent=p<0?'読み取りの準備中…':'スクショを読み取り中… '+Math.round(p*100)+'%'});
+  else if(ocrMode&&shots.length){let t2=text,tj=0,tl=1;try{const o=await ocrShots(shots.map(x=>x.blob),p=>{b.textContent=p<0?'読み取りの準備中…':'スクショを読み取り中… '+(tl>1?(tj+1)+'/'+tl+' ':'')+Math.round(p*100)+'%'},(i,j,l)=>{tj=j;tl=l});
       t2=(text?text+'\n':'')+o;$('pText').value=t2;how='スクショの文字を読み取りました（読み間違いがあるかもしれません。下の文章を直して「読み取る」をもう一度押すこともできます）。';shots.forEach(x=>URL.revokeObjectURL(x.url));shots=[];renderShots()}
     catch(e){how='スクショの読み取りに失敗しました。通信のよい所でもう一度試すか、文章を貼ってください。'}
     list=localParse(t2)}
   else{list=localParse(text);how='簡易読み取りです。'}
-  cands=list.map(clean).filter(Boolean);
-    $('pMsg').textContent=cands.length?how+cands.length+'件見つかりました。内容を確認して追加してください。':'日付が見つかりませんでした。「自分で入力」から追加してください。';
+  const gs=list&&list.guessed?`予定表の月が読み取れなかったので${+list.ym.split('-')[1]}月として入れました。違うときは「予定表の年月」を選んで、もう一度「読み取る」を押してください。`:'';
+  cands=list.map(clean).filter(Boolean);if(list&&list.ym&&cands.length>5){const hit=c=>c.members.length||c.g;if(cands.some(hit))cands.forEach(c=>c.on=!!hit(c))}
+    $('pMsg').textContent=cands.length?how+cands.length+'件見つかりました。内容を確認して追加してください。'+gs:'日付が見つかりませんでした。「自分で入力」から追加してください。';
   renderCands();b.disabled=false;b.textContent='読み取る';
 });
+$('candAll').addEventListener('click',()=>{const all=cands.every(c=>c.on);cands.forEach(c=>c.on=!all);renderCands();$('candAll').textContent=all?'すべて選ぶ':'すべて外す'});
 $('addCands').addEventListener('click',async()=>{
   const sel=cands.filter(c=>c.on&&/^\d{4}-\d\d-\d\d$/.test(c.date)&&c.title.trim());
   if(!sel.length){$('pMsg').textContent='追加する予定にチェックを入れてください。';return}
