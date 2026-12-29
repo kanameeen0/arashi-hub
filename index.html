@@ -54,7 +54,7 @@ main{padding:16px}
 .next.none .nt{font-size:17px;font-weight:700}
 button.next{width:100%;text-align:start;cursor:pointer}
 /* member filter */
-.mf{padding:12px 12px 10px;margin-bottom:18px}
+.mf{padding:6px 8px;margin-bottom:12px}
 .mf h2{font-size:15px;font-weight:700;color:var(--sub);margin:0 4px 8px}
 .mrow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
 .mb{border:2px solid transparent;background:none;border-radius:14px;padding:4px 2px 6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:14px;font-weight:700;min-height:44px}
@@ -335,13 +335,13 @@ form{display:grid;gap:12px}
 
   <main>
     <section class="view" id="v-list" aria-labelledby="listT">
+      <div class="modes scope" role="group" aria-label="表示する予定"></div>
+      <div class="card mf"><h2 id="mfT" class="sr">メンバーで絞り込み</h2><div class="mrow" id="mrow" role="group" aria-labelledby="mfT"></div></div>
       <div id="nextMain"></div>
       <section class="card bday" id="bdayBox" aria-labelledby="bdT" hidden><h3 id="bdT">🎂 誕生日</h3><ul id="bdList"></ul></section>
       <section class="card today" id="todayBox" aria-labelledby="todayT"><div id="todayEv"></div>
         <div class="todo"><h3 id="todoT">やること</h3><ul id="todoList" aria-labelledby="todoT"></ul>
           <form id="todoForm" class="todoadd" autocomplete="off"><label class="sr" for="todoIn">やることを追加</label><input id="todoIn" maxlength="60" placeholder="やることを追加（例：振込、CD予約）" enterkeyhint="done"><button class="btn" type="submit">追加</button></form></div></section>
-      <div class="modes scope" role="group" aria-label="表示する予定"></div>
-      <div class="card mf"><h2 id="mfT">メンバーで絞り込み</h2><div class="mrow" id="mrow" role="group" aria-labelledby="mfT"></div></div>
       <button class="card roomin" id="roomIn"><img id="roomInImg" alt=""><span id="roomInLabel">推しの部屋</span><span class="chev" aria-hidden="true">›</span></button>
       <div class="lhead">
         <h2 id="listT">これからの予定</h2>
