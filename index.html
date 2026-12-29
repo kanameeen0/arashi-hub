@@ -206,6 +206,7 @@ textarea{min-height:72px}
 .ncb{width:32px;height:32px;flex:none;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0;background:linear-gradient(135deg,transparent calc(50% - 1.5px),#d33 calc(50% - 1.5px),#d33 calc(50% + 1.5px),transparent calc(50% + 1.5px)),#fff}
 .ncb[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--ink)}
 input[type=color].ncoff{opacity:.35}.hex.ncl{display:inline-flex;align-items:center;justify-content:center;width:6.2em;flex:none;font-size:13px;color:var(--sub);font-family:inherit}
+.stimp{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}.stimp .status{margin:6px 2px 0}
 .lkchk{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--sub);margin:-2px 0 4px 52px;white-space:nowrap}.lkchk input{width:20px;height:20px;min-height:0;flex:none;margin:0;padding:0;accent-color:var(--btn)}
 .lkbox{margin:0 0 10px 8px;padding:8px;border-radius:12px;background:var(--bg);display:grid;gap:6px}.lkr{display:grid;grid-template-columns:5.2em minmax(0,1fr) auto;gap:6px;align-items:center;font-size:13px}.btn.sm{padding:8px 10px;font-size:13px;text-decoration:none}
 input[type=color]{-webkit-appearance:none;appearance:none;width:40px!important;height:40px!important;min-height:0!important;padding:0!important;border:3px solid #fff!important;border-radius:50%!important;box-shadow:0 0 0 1.5px var(--line,#ddd);overflow:hidden;cursor:pointer;flex:none;background:none}
@@ -527,6 +528,7 @@ form{display:grid;gap:12px}
       <label style="margin-top:10px">予定表の年月（スクショに月が写っていないとき・任意）<input type="month" id="pYm"></label>
       <label style="margin-top:10px">文章（スクショだけなら空でOK）<textarea id="pText" rows="7" placeholder="例：【会員限定】チケット先行受付のお知らせ　受付期間：1月10日(土)12:00〜1月15日(木)23:59　当落発表：1月20日(火)…"></textarea></label>
       <div class="editbar" style="margin-top:10px"><button class="btn pri" type="button" id="parseBtn">読み取る</button></div>
+      <div class="stimp"><button class="btn wide" type="button" id="startoBtn">STARTOのスケジュールから取り込む</button><p class="status">STARTO ENTERTAINMENT公式サイトのスケジュール（今日から2か月分）から、嵐と登録したグループ・メンバーの予定だけを候補に出します。</p></div>
       <p class="hint" id="pMsg" role="status" style="margin-top:8px"></p>
       <div class="cands" id="cands"></div>
       <div class="editbar" id="candBtns" hidden style="margin-top:10px"><button class="btn pri" type="button" id="addCands">チェックした予定を保存</button><button class="btn" type="button" id="candAll">すべて選ぶ</button></div>
@@ -991,7 +993,7 @@ function clean(e){
   if(!e||!/^\d{4}-\d\d-\d\d$/.test(e.date||''))return null;
   return {date:e.date,time:/^\d\d:\d\d$/.test(e.time||'')?e.time:'',title:String(e.title||'お知らせ').slice(0,60),
     cat:CATS.some(c=>c[0]===e.cat)?e.cat:'news',members:Array.isArray(e.members)?e.members.filter(k=>mBy[k]):[],note:String(e.note||'').slice(0,120),on:true,
-    g:e.g&&gBy(e.g)?e.g:'',gm:e.g&&gBy(e.g)&&Array.isArray(e.gm)?e.gm.filter(n=>(gBy(e.g).m||[]).includes(n)):[],ch:String(e.ch||'').slice(0,30),end:/^\d{4}-\d\d-\d\d$/.test(e.end||'')&&e.end>e.date?e.end:''};
+    g:e.g&&gBy(e.g)?e.g:'',gm:e.g&&gBy(e.g)&&Array.isArray(e.gm)?e.gm.filter(n=>(gBy(e.g).m||[]).includes(n)):[],ch:String(e.ch||'').slice(0,30),url:safeUrl(e.url||''),dup:!!e.dup,end:/^\d{4}-\d\d-\d\d$/.test(e.end||'')&&e.end>e.date?e.end:''};
 }
 function renderCands(){
   $('candBtns').hidden=!cands.length;
@@ -1020,11 +1022,30 @@ $('parseBtn').addEventListener('click',async()=>{
     $('pMsg').textContent=cands.length?how+cands.length+'件見つかりました。内容を確認して追加してください。'+gs:'日付が見つかりませんでした。「自分で入力」から追加してください。';
   renderCands();b.disabled=false;b.textContent='読み取る';
 });
+const nz=x=>String(x||'').normalize('NFKC').replace(/[\s\u3000]+/g,'').toLowerCase();
+async function startoImport(){const b=$('startoBtn');b.disabled=true;b.textContent='STARTOから読み込み中…';$('pMsg').textContent='';cands=[];renderCands();
+  try{const r=await fetch('https://starto.jp/s/p/api/list/media?rw=5000&dy=62',{cache:'no-store'});if(!r.ok)throw new Error(r.status);const j=await r.json();
+    const AR=M.map(m=>[m.k,nz(m.n)]);const have=new Set(Object.values(items).map(it=>it.date+'|'+nz(it.title)));const out=[];
+    for(const x of j.items||[]){const names=new Set();String(x.tags_display||'').replace(/"str_artiname":\s*"([^"]*)"/g,(_,n)=>{names.add(nz(n));return ''});String(x.custom_artist_name||'').split(/[\u3000\s、,]+/).forEach(n=>{n=n.replace(/[(（].*$/,'');if(n)names.add(nz(n))});
+      const ms=AR.filter(([k,n])=>names.has(n)).map(a=>a[0]);const arashi=names.has('嵐')||names.has('arashi');let g='',gm=[];
+      if(!ms.length&&!arashi)for(const q of groups){const hitG=names.has(nz(q.n));const hm=(q.m||[]).filter(n=>names.has(nz(n)));if(hitG||hm.length){g=q.id;gm=hitG?[]:hm;break}}
+      if(!ms.length&&!arashi&&!g)continue;
+      const date=String(x.date_base||'').replace(/\//g,'-');if(!/^\d{4}-\d\d-\d\d$/.test(date))continue;
+      const tm=String(x.time||'').match(/^(\d{1,2}):(\d{2})/);const cc=x.catecode;
+      const cat={tv:'tv',radio:'tv',web:'tv',movie:'tv',magazine:'magazine',stage:'ticket',event:'ticket',ticket:'deadline'}[cc]||'news';
+      let title=String(x.name||'').trim(),ch='';const pm=title.match(/\s*[(（]([^()（）]+)[)）]\s*$/);if(pm&&cat==='tv'){ch=CHALL.find(c=>nz(pm[1]).includes(nz(c.replace(/系$/,''))))||pm[1].slice(0,30)}
+      const dup=have.has(date+'|'+nz(title));
+      out.push({date,time:tm?String(+tm[1]).padStart(2,'0')+':'+tm[2]:'',title,cat,ch,members:ms,g,gm,url:x.link?'https://starto.jp'+String(x.link).replace(/\?ima=\d+$/,''):'',note:dup?'登録済み':'',dup})}
+    cands=out.map(clean).filter(Boolean);cands.forEach(c=>{if(c.dup)c.on=false});
+    $('pMsg').textContent=cands.length?`STARTOのスケジュールから${cands.length}件見つかりました${cands.some(c=>c.dup)?'（登録済みのものは✓を外しています）':''}。内容を確認して保存してください。`:'今日から2か月の間に、嵐と登録したグループ・メンバーの予定は見つかりませんでした。';
+  }catch(e){$('pMsg').textContent='STARTOのスケジュールを読み込めませんでした。通信状態を確かめて、もう一度試してください。'}
+  renderCands();b.disabled=false;b.textContent='STARTOのスケジュールから取り込む'}
+$('startoBtn').addEventListener('click',startoImport);
 $('candAll').addEventListener('click',()=>{const all=cands.every(c=>c.on);cands.forEach(c=>c.on=!all);renderCands();$('candAll').textContent=all?'すべて選ぶ':'すべて外す'});
 $('addCands').addEventListener('click',async()=>{
   const sel=cands.filter(c=>c.on&&/^\d{4}-\d\d-\d\d$/.test(c.date)&&c.title.trim());
   if(!sel.length){$('pMsg').textContent='追加する予定にチェックを入れてください。';return}
-  for(const c of sel)await putItem({id:'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),...(()=>{const r=normTime(c.time);return r.err?{date:c.date,time:''}:{date:r.next?addDay(c.date,1):c.date,time:r.v}})(),end:c.end&&c.end>c.date?c.end:'',cat:c.cat,ch:c.cat==='tv'?String(c.ch||''):'',title:c.title.trim(),g:c.g||'',gm:c.gm||[],members:c.g?[]:c.members,url:'',note:c.note,done:false,created:Date.now()});
+  for(const c of sel)await putItem({id:'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),...(()=>{const r=normTime(c.time);return r.err?{date:c.date,time:''}:{date:r.next?addDay(c.date,1):c.date,time:r.v}})(),end:c.end&&c.end>c.date?c.end:'',cat:c.cat,ch:c.cat==='tv'?String(c.ch||''):'',title:c.title.trim(),g:c.g||'',gm:c.gm||[],members:c.g?[]:c.members,url:safeUrl(c.url||''),note:c.note,done:false,created:Date.now()});
   cands=[];renderCands();$('pText').value='';shots.forEach(x=>URL.revokeObjectURL(x.url));shots=[];renderShots();$('pMsg').textContent='';closeSheet();toast(sel.length+'件追加しました');
 });
 
