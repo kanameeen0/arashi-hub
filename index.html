@@ -99,11 +99,12 @@ select.mini{width:auto;min-height:44px;font-weight:700;border-radius:12px;paddin
 .item .chev{font-size:22px;color:var(--sub)}
 .item.done{opacity:.55}.item.done .t{text-decoration:line-through}
 .today{padding:14px 16px;margin-bottom:12px}
-.bday{padding:12px 16px;margin-bottom:12px}.bday h3{margin:0 0 6px;font-size:15px}.bday ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-.bday li{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:12px;background:color-mix(in srgb,var(--c) 12%,transparent)}
-.bday .bi{width:30px;height:30px;flex:none;display:grid;place-items:center}.bday .bi svg,.bday .bi img{width:28px;height:28px}.bday .bi .emo{font-size:20px}
-.bday .bn{flex:1;min-width:0;display:grid}.bday .bn small{color:var(--sub);font-size:12px}.bday .bl{font-size:13px;white-space:nowrap}.bday .bl b{font-size:22px;margin:0 2px;color:var(--c)}.bday .bl.now{font-weight:700;font-size:15px}
-.bday .bmore{background:none;padding:0}.bday .bmore button{border:0;background:none;color:var(--btn);font-weight:700;padding:6px 0;cursor:pointer;font-size:13px}
+.bday{padding:8px 14px;margin-bottom:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.bday h3{margin:0;font-size:13px;font-weight:700;color:var(--sub);white-space:nowrap}
+.bday ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 14px;flex:1;min-width:0}
+.bday li{display:flex;align-items:center;gap:4px;font-size:14px;white-space:nowrap}
+.bday .bi{width:18px;height:18px;flex:none;display:grid;place-items:center}.bday .bi svg,.bday .bi img{width:16px;height:16px}.bday .bi .emo{font-size:14px}
+.bday .bn{display:inline}.bday .bn small{display:none}.bday .bl{font-size:13px;color:var(--sub)}.bday .bl b{font-size:15px;margin:0 1px;color:var(--ink)}.bday .bl.now{font-weight:700;color:var(--dl)}
+.bday .bmore button{border:0;background:none;color:var(--btn);font-weight:700;padding:2px 0;cursor:pointer;font-size:12px}
 .today .hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
 .today h2{margin:0;font-size:16px}
 .today .add{border:0;background:none;color:var(--btn);font:inherit;font-weight:700;font-size:14px;padding:8px 4px;cursor:pointer}
@@ -335,7 +336,7 @@ form{display:grid;gap:12px}
   <main>
     <section class="view" id="v-list" aria-labelledby="listT">
       <div id="nextMain"></div>
-      <section class="card bday" id="bdayBox" aria-labelledby="bdT" hidden><h3 id="bdT">🎂 誕生日まで</h3><ul id="bdList"></ul></section>
+      <section class="card bday" id="bdayBox" aria-labelledby="bdT" hidden><h3 id="bdT">🎂 誕生日</h3><ul id="bdList"></ul></section>
       <section class="card today" id="todayBox" aria-labelledby="todayT"><div id="todayEv"></div>
         <div class="todo"><h3 id="todoT">やること</h3><ul id="todoList" aria-labelledby="todoT"></ul>
           <form id="todoForm" class="todoadd" autocomplete="off"><label class="sr" for="todoIn">やることを追加</label><input id="todoIn" maxlength="60" placeholder="やることを追加（例：振込、CD予約）" enterkeyhint="done"><button class="btn" type="submit">追加</button></form></div></section>
@@ -790,7 +791,7 @@ function renderBday(){const L=[];
   for(const g of groups){if(scope!=='all'&&scope!=='g:'+g.id)continue;for(const n of g.m||[]){const b=(g.bd||{})[n];if(b)L.push({n,s:dn(n),c:mcol(g,n),bd:b,g:g.n,ic:icHTML(gmKey(g.id,n),'ic')||heartC(mcol(g,n))})}}
   L.forEach(x=>x.d=bdNext(x.bd));L.sort((a,b)=>a.d-b.d);
   $('bdayBox').hidden=!L.length;
-  $('bdList').innerHTML=L.slice(0,bdAll?99:2).map(x=>{const [m,d]=x.bd.split('-').map(Number);return `<li style="--c:${esc(x.c)}"><span class="bi">${x.ic}</span><span class="bn"><b>${esc(x.s)}</b><small>${m}月${d}日${x.g?'・'+esc(x.g):''}</small></span>${x.d===0?'<span class="bl now">今日🎉</span>':`<span class="bl">あと<b>${x.d}</b>日</span>`}</li>`}).join('')+(L.length>2?`<li class="bmore"><button type="button" id="bdMore">${bdAll?'閉じる':'ほかの'+(L.length-2)+'人も見る'}</button></li>`:'');}
+  $('bdList').innerHTML=L.slice(0,bdAll?99:2).map(x=>{const [m,d]=x.bd.split('-').map(Number);return `<li style="--c:${esc(x.c)}"><span class="bi">${x.ic}</span><span class="bn"><b>${esc(x.s)}</b><small>${m}月${d}日${x.g?'・'+esc(x.g):''}</small></span>${x.d===0?'<span class="bl now">今日🎉</span>':`<span class="bl">あと<b>${x.d}</b>日</span>`}</li>`}).join('')+(L.length>2?`<li class="bmore"><button type="button" id="bdMore">${bdAll?'閉じる':'ほか'+(L.length-2)+'人'}</button></li>`:'');}
 var bdAll=false;document.addEventListener('click',e=>{if(e.target.id==='bdMore'){bdAll=!bdAll;renderBday()}});
 function render(){renderFilters();renderBday();renderToday();renderNext();renderList();renderCal()}
 
