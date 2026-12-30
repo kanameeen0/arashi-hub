@@ -1004,7 +1004,7 @@ function renderCands(){
       <div class="top2"><input type="checkbox" data-i="${i}" data-f="on" ${c.on?'checked':''} aria-label="この予定を追加する"><input data-i="${i}" data-f="title" value="${esc(c.title)}" aria-label="タイトル"></div>
       <div class="row"><input type="date" data-i="${i}" data-f="date" value="${esc(c.date)}" aria-label="日付">${c.end?`<input type="date" data-i="${i}" data-f="end" value="${esc(c.end)}" aria-label="終了日">`:''}<input inputmode="numeric" maxlength="8" placeholder="時刻 例 19:00" data-i="${i}" data-f="time" value="${esc(c.time)}" aria-label="時刻"></div>
       <div class="row"><select data-i="${i}" data-f="cat" aria-label="種類">${CATS.map(([k,n])=>`<option value="${k}"${k===c.cat?' selected':''}>${esc(n)}</option>`).join('')}</select><div class="meta" style="margin:0">${ms}</div></div>
-      ${c.note?`<div class="note" style="margin:0">${esc(c.note)}</div>`:''}</div>`}).join('');
+      ${c.ch?`<div class="note" style="margin:0">📺 ${esc(c.ch)}</div>`:''}${c.note?`<div class="note" style="margin:0">${esc(c.note)}</div>`:''}</div>`}).join('');
 }
 $('cands').addEventListener('input',e=>{const i=e.target.dataset.i,f=e.target.dataset.f;if(i==null)return;cands[i][f]=f==='on'?e.target.checked:e.target.value});
 $('parseBtn').addEventListener('click',async()=>{
@@ -1024,9 +1024,12 @@ $('parseBtn').addEventListener('click',async()=>{
     $('pMsg').textContent=cands.length?how+cands.length+'件見つかりました。内容を確認して追加してください。'+gs:'日付が見つかりませんでした。「自分で入力」から追加してください。';
   renderCands();b.disabled=false;b.textContent='読み取る';
 });
+const core=t=>nz(t).replace(/[(（][^()（）]*[)）]/g,'').replace(/[『』「」【】〈〉《》!！?？・:：~〜～\-－―\s]/g,'');
+function mkHave(){const by={};for(const it of expand(Object.values(items)))(by[it.date]=by[it.date]||[]).push(core(it.title));
+  return {has:k=>{const [d,...r]=k.split('|');const c=core(r.join('|'));const L=by[d]||[];return c.length>=2&&L.some(x=>x.length>=2&&(x.includes(c)||c.includes(x)))}}}
 const nz=x=>String(x||'').normalize('NFKC').replace(/[\s\u3000]+/g,'').toLowerCase();
 async function startoFetch(){const r=await fetch('https://starto.jp/s/p/api/list/media?rw=5000&dy=62',{cache:'no-store'});if(!r.ok)throw new Error(r.status);const j=await r.json();
-    const AR=M.map(m=>[m.k,nz(m.n)]);const have=new Set(Object.values(items).map(it=>it.date+'|'+nz(it.title)));const out=[];
+    const AR=M.map(m=>[m.k,nz(m.n)]);const have=mkHave();const out=[];
     for(const x of j.items||[]){const names=new Set();String(x.tags_display||'').replace(/"str_artiname":\s*"([^"]*)"/g,(_,n)=>{names.add(nz(n));return ''});String(x.custom_artist_name||'').split(/[\u3000\s、,]+/).forEach(n=>{n=n.replace(/[(（].*$/,'');if(n)names.add(nz(n))});
       const ms=AR.filter(([k,n])=>names.has(n)).map(a=>a[0]);const arashi=names.has('嵐')||names.has('arashi');let g='',gm=[];
       if(!ms.length&&!arashi)for(const q of groups){const hitG=names.has(nz(q.n));const hm=(q.m||[]).filter(n=>names.has(nz(n)));if(hitG||hm.length){g=q.id;gm=hitG?[]:hm;break}}
@@ -1034,11 +1037,13 @@ async function startoFetch(){const r=await fetch('https://starto.jp/s/p/api/list
       const date=String(x.date_base||'').replace(/\//g,'-');if(!/^\d{4}-\d\d-\d\d$/.test(date))continue;
       const tm=String(x.time||'').match(/^(\d{1,2}):(\d{2})/);const cc=x.catecode;
       const cat={tv:'tv',radio:'tv',web:'tv',movie:'tv',magazine:'magazine',stage:'ticket',event:'ticket',ticket:'deadline'}[cc]||'news';
-      let title=String(x.name||'').trim(),ch='';const pm=title.match(/\s*[(（]([^()（）]+)[)）]\s*$/);if(pm&&cat==='tv'){ch=CHALL.find(c=>nz(pm[1]).includes(nz(c.replace(/系$/,''))))||pm[1].slice(0,30)}
+      let title=String(x.name||'').trim(),ch='';const pm=title.match(/\s*[(（]([^()（）]+)[)）]\s*$/);if(pm&&cat==='tv'){ch=chOf(pm[1]);title=title.slice(0,pm.index).trim()||title}
       const dup=have.has(date+'|'+nz(title));
       out.push({date,time:tm?String(+tm[1]).padStart(2,'0')+':'+tm[2]:'',title,cat,ch,members:ms,g,gm,url:x.link?'https://starto.jp'+String(x.link).replace(/\?ima=\d+$/,''):'',note:dup?'登録済み':'',dup})}
     try{out.push(...await ninoFetch(have))}catch(e){}
     const L=out.map(clean).filter(Boolean).sort((a,b)=>(a.date+(a.time||'99')).localeCompare(b.date+(b.time||'99')));L.forEach(c=>{if(c.dup)c.on=false});return L}
+function chOf(src){const z=nz(src).replace(/系$/,'');const al={'ntv':'日本テレビ','日テレ':'日本テレビ','nhk':'NHK総合','nhkbs':'NHK BS','テレ朝':'テレビ朝日','テレ東':'テレビ東京','フジ':'フジテレビ','cx':'フジテレビ','tbs':'TBS','ex':'テレビ朝日','tx':'テレビ東京','amazonprimevideo':'Prime Video','primevideo':'Prime Video'};
+  if(al[z])return al[z];const L=[...CHALL].sort((a,b)=>b.length-a.length);return L.find(c=>z.includes(nz(c).replace(/系$/,'')))||String(src).replace(/系$/,'系').slice(0,30)}
 // 二宮くん：オフィスにの公式のお知らせ（公開JSON）から、出演情報の日付を読む
 async function ninoFetch(have){const r=await fetch('https://office-nino.co.jp/s/nino/api/list/news?rw=40',{cache:'no-store'});if(!r.ok)return [];const j=await r.json();const t0=todayS(),out=[];
   for(const x of j.news||[]){const cc=x.category;if(!/^(media|movie|event|info|fanclub)$/.test(cc||''))continue;
@@ -1047,10 +1052,10 @@ async function ninoFetch(have){const r=await fetch('https://office-nino.co.jp/s/
     const re=/(?:(\d{4})年)?(\d{1,2})月(\d{1,2})日(?:\s*\([^)]{1,3}\))?\s*(?:(\d{1,2}):(\d{2}))?/g;let m,hit=null;
     while((m=re.exec(tx))){let y=m[1]?+m[1]:py;let ds=y+'-'+String(+m[2]).padStart(2,'0')+'-'+String(+m[3]).padStart(2,'0');if(!m[1]&&pd&&ds<pd)ds=(y+1)+ds.slice(4);if(ds>=t0){hit={ds,tm:m[4]?String(+m[4]).padStart(2,'0')+':'+m[5]:'',ctx:tx.slice(Math.max(0,m.index-40),m.index+60)};break}}
     if(!hit)continue;
-    let title=String(x.title||'').replace(/^(出演情報|リリース情報|新CM出演決定|新CM)[！!]\s*/,'').trim();
+    let title=String(x.title||'').replace(/^(出演情報|リリース情報|新CM出演決定|新CM)[！!]\s*/,'').trim(),ch='';const sm=title.match(/^([^『「]{1,20})[『「](.+)[』」](.*)$/);if(sm&&/テレビ|TBS|NHK|NTV|フジ|日テレ|テレ|CBC|ABC|MBS|BS|Lemino|ABEMA|Netflix|Prime|Hulu|U-NEXT|TVer|ラジオ|放送|FM/i.test(sm[1])){ch=chOf(sm[1].trim());title=(sm[2]+sm[3]).trim()}else title=title.replace(/^[『「]([^』」]+)[』」]/,'$1');title=title.replace(/\s*(の)?(司会|出演|MC)?に?決定[！!]*$/,'').trim();if(!ch&&cat==='tv'&&/NHK/.test(title))ch='NHK総合';
     const cat=cc==='info'?'release':cc==='fanclub'?'news':/CM/.test(x.title)?'tv':cc==='event'?'ticket':'tv';
     const dup=have.has(hit.ds+'|'+nz(title));
-    out.push({date:hit.ds,time:/放送|配信|OA|上映|開演/.test(hit.ctx)?hit.tm:hit.tm,title:title.slice(0,60),cat,ch:'',members:['nino'],g:'',gm:[],url:safeUrl(String(x.link||'').replace(/\?ima=\d+$/,'')),note:(dup?'登録済み・':'')+'オフィスにの公式より',dup})}
+    out.push({date:hit.ds,time:hit.tm,title:title.slice(0,60),cat,ch,members:['nino'],g:'',gm:[],url:safeUrl(String(x.link||'').replace(/\?ima=\d+$/,'')),note:(dup?'登録済み・':'')+'オフィスにの公式より',dup})}
   return out}
 const stKey=c=>c.date+'|'+nz(c.title);
 const stSeen=()=>{try{return new Set(JSON.parse(localStorage.getItem('arashiHub.stSeen')||'[]'))}catch(e){return new Set()}};
@@ -1059,8 +1064,8 @@ let stFresh=[];
 function renderStNew(){const el=$('stNew');el.hidden=!stFresh.length;if(stFresh.length)$('stNewT').textContent=`公式サイトに推しの新しい予定が${stFresh.length}件あります`}
 async function stAuto(){try{if(!navigator.onLine||localStorage.getItem('arashiHub.stLast')===todayS())return;const L=await startoFetch();localStorage.setItem('arashiHub.stLast',todayS());const S=stSeen();stFresh=L.filter(c=>!c.dup&&!S.has(stKey(c)));renderStNew()}catch(e){}}
 async function startoImport(){const b=$('startoBtn');b.disabled=true;b.textContent='公式サイトから読み込み中…';$('pMsg').textContent='';cands=[];renderCands();
-  try{cands=await startoFetch();stMark(cands);stFresh=[];renderStNew();
-    $('pMsg').textContent=cands.length?`公式サイトから${cands.length}件見つかりました${cands.some(c=>c.dup)?'（登録済みのものは✓を外しています）':''}。内容を確認して保存してください。`:'今日から2か月の間に、嵐と登録したグループ・メンバーの予定は見つかりませんでした。';
+  try{const all=await startoFetch();stMark(all);stFresh=[];renderStNew();const nd=all.filter(c=>c.dup).length;cands=all.filter(c=>!c.dup);
+    $('pMsg').textContent=cands.length?`公式サイトから${cands.length}件見つかりました${nd?`（登録済みの${nd}件は除いています）`:''}。内容を確認して保存してください。`:(nd?`新しい予定はありません（登録済みの${nd}件は除いています）。`:'今日から2か月の間に、嵐と登録したグループ・メンバーの予定は見つかりませんでした。');
   }catch(e){$('pMsg').textContent='STARTOのスケジュールを読み込めませんでした。通信状態を確かめて、もう一度試してください。'}
   renderCands();b.disabled=false;b.textContent='公式サイトから取り込む'}
 $('startoBtn').addEventListener('click',startoImport);
